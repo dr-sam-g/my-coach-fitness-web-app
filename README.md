@@ -2,7 +2,7 @@
 
 A personal fitness app for iPhone. It interviews you, then builds one realistic week from all your plans: short daily home strength, gym, running, triathlon, intervals and mobility. It works offline, and your data stays on your phone.
 
-- **Use it:** open the GitHub Pages address in Safari, tap Share, then "Add to Home Screen".
+- **Use it:** open https://dr-sam-g.github.io/my-coach-fitness-web-app/ in Safari, tap Share, then "Add to Home Screen".
 - **Reminders:** optional, see [SETUP.md](SETUP.md).
 - **Choices made while building:** [DECISIONS.md](DECISIONS.md). **State of the work:** [PROGRESS.md](PROGRESS.md). **Sources and licences:** [CREDITS.md](CREDITS.md).
 

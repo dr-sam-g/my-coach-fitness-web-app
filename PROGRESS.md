@@ -1,6 +1,6 @@
 # Progress
 
-**State:** complete and tested locally. Saved on GitHub. Next: make the repository public, switch on Pages, check the live site.
+**State:** complete, published and tested on the live site: https://dr-sam-g.github.io/my-coach-fitness-web-app/
 
 | Section | State |
 |---|---|
@@ -14,14 +14,14 @@
 | Copy for Claude, Import plan | done |
 | Reminders: app side, sender and database tested locally | done, needs the user's own free Supabase project (SETUP.md) |
 | Offline, backup, light and dark | done |
-| Deployment | waiting for a public repository, or another free host that accepts private ones |
+| Deployment | done, every push to `main` publishes |
 
 ## Tests
 - `npm test`: planner rules, workouts, importers, answers, reminders, and the reminder sender against a real Postgres engine.
-- `npm run e2e`: browser tests at iPhone 14 size, including a sweep that taps every kind of button on every page.
+- `npm run e2e`: browser tests at iPhone 14 size, including a sweep that taps every kind of button on every page. Set `LIVE_URL` to run them against the published site.
 
 ## Not tested
-Real iPhone hardware (sound, voice, screen lock, Apple's push delivery), Safari itself, the live site, and the sender on real Supabase.
+Real iPhone hardware (sound, voice, screen lock, Apple's push delivery), Safari itself, and the sender on real Supabase.
 
 ## To resume
 Run `npm ci && npm test && npm run build && npm run e2e`. Design rules are in DECISIONS.md.

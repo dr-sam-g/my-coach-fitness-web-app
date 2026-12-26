@@ -1,8 +1,8 @@
 // Browser tests at iPhone size, against the built app under a sub-path. Run: npm run build && npm run e2e
 import { readFileSync, writeFileSync } from 'node:fs';
-import { chromium, serve, phone, shot, interview, SHOTS } from './lib.mjs';
+import { chromium, serve, phone, shot, interview, SHOTS, LAUNCH } from './lib.mjs';
 import { makeFit } from './fit.mjs';
-const only = process.argv.slice(2).filter((x) => !x.startsWith('-')); const s = await serve(); const b = await chromium.launch({ channel: 'chromium' }); const T0 = '2027-01-05T05:10:00Z'; const results = [];
+const only = process.argv.slice(2).filter((x) => !x.startsWith('-')); const s = await serve(); const b = await chromium.launch(LAUNCH); const T0 = '2027-01-05T05:10:00Z'; const results = [];
 const ok = (c, m) => { if (!c) throw new Error('Expected: ' + m); };
 export const state = (p) => p.evaluate(() => new Promise((ok, no) => { const o = indexedDB.open('my-coach', 1); o.onerror = no; o.onsuccess = () => { const g = o.result.transaction('kv').objectStore('kv').get('state'); g.onsuccess = () => { ok(g.result ?? null); o.result.close(); }; }; }));
 const wait = async (p, f, m, n = 40) => { let st; for (let i = 0; i < n; i++) { st = await state(p); if (st && f(st)) return st; await p.waitForTimeout(75); } throw new Error('Expected: ' + m); };

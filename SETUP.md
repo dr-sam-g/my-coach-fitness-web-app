@@ -1,7 +1,7 @@
 # Setup
 
 ## 1. Put the app on your iPhone
-1. Open the app's web address in **Safari**.
+1. Open https://dr-sam-g.github.io/my-coach-fitness-web-app/ in **Safari**.
 2. Tap **Share** (square with an arrow).
 3. Tap **Add to Home Screen**, then **Add**.
 4. Open **My Coach** from the home screen from now on. Safari and the home screen app keep separate data, so do the interview there.
