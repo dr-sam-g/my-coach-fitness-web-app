@@ -43,9 +43,9 @@ export function rung(st: State, fam: string, e: Env, down = 0): Move | null {
   return null;
 }
 export function target(st: State, m: Move, e: Env): { reps?: number; secs?: number } {
-  const rx = st.rx[m.id]; const b = e.best[m.id];
-  if (m.unit === 'reps') return { reps: Math.min(m.hi, Math.max(m.lo, rx?.reps ?? (b ? Math.round(b * 0.6) : m.lo))) };
-  return { secs: Math.min(m.hi, Math.max(m.lo, rx?.secs ?? (b ? Math.round((b * 0.6) / 5) * 5 : m.lo))) };
+  const rx = st.rx[m.id]; const b = e.best[m.id]; const lo = m.lvl <= 3 && profile(st.answers).exp >= 2 ? Math.round((m.lo + m.hi) / 2) : m.lo; // trained people start mid-range
+  if (m.unit === 'reps') return { reps: Math.min(m.hi, Math.max(m.lo, rx?.reps ?? (b ? Math.round(b * 0.6) : lo))) };
+  return { secs: Math.min(m.hi, Math.max(m.lo, rx?.secs ?? (b ? Math.round((b * 0.6) / 5) * 5 : Math.round(lo / 5) * 5 || lo))) };
 }
 const mainRest = (m: Move, mins: number) => (m.unit === 'secs' && m.lvl < 3 ? 40 : m.lvl >= 4 ? 105 : m.lvl === 3 ? 90 : m.bar ? 70 : 60) - (mins <= 10 ? 15 : 0);
 const mk = (st: State, m: Move, part: Item['part'], e: Env, mins: number, sets: number): Item => ({ id: m.id, name: m.name, part, sets, ...(part === 'main' ? target(st, m, e) : { secs: m.lo }), rest: part === 'main' ? mainRest(m, mins) : 0, side: m.side, tempo: m.unit === 'secs' ? 1 : m.tempo, fam: m.fam });
@@ -72,7 +72,7 @@ export function buildHome(st: State, s: Pick<Session, 'focus' | 'minutes' | 'dat
   } else if (focus === 'push') list = wants([R('push'), R('pike'), R('push', 1), R('back'), one('shoulder_tap')]);
   else if (focus === 'legs') list = wants([R('legs'), R('hinge'), one('wall_sit'), one('calf_raise'), R('hollow')]);
   else if (focus === 'full') list = wants([R(e.bar ? 'pull' : 'back'), R('push'), R('legs'), R('hollow'), R('hinge')]);
-  else list = legsCovered ? wants([R('legraise'), R('hollow'), one('side_plank', 'plank'), one('bird_dog'), one('dead_bug')]) : wants([R('legraise'), R('legs'), R('hollow'), alt ? R('hinge') : one('side_plank'), one('bird_dog')]);
+  else list = legsCovered ? wants([R('legraise'), R('hollow'), one('side_plank', 'plank'), one('bird_dog'), one('dead_bug')]) : wants([R('legraise'), R('hollow'), R('legs'), alt ? R('hinge') : one('side_plank'), one('bird_dog')]);
   if (!list.length) { notes.push('Nothing strong is suitable today, so this is easy mobility.'); return mobility(st, mins, e, day, notes, []); }
   const wn = mins <= 10 ? 2 : mins <= 15 ? 3 : 4, cn = mins <= 10 ? 1 : 2;
   const warm = WARM[focus].map((i) => MOVE[i]).filter((m) => allowed(m, e)).slice(0, wn).map((m) => mk(st, m, 'warm', e, mins, 1));

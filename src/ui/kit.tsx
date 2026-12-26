@@ -17,6 +17,8 @@ const I: Record<string, string> = {
 export const Icon = ({ n, s = 24, fill }: { n: string; s?: number; fill?: boolean }) => <svg width={s} height={s} viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={I[n]} /></svg>;
 
 type BP = Omit<JSX.IntrinsicElements['button'], 'size' | 'icon'> & { kind?: 'go' | 'main' | 'soft' | 'ghost' | 'bad'; icon?: string; big?: boolean; wide?: boolean };
+/** False for the first half second, so a double tap on Next cannot also press Apply on the page that follows. */
+export function useSettled(ms = 500) { const [ok, set] = useState(false); useEffect(() => { const t = setTimeout(() => set(true), ms); return () => clearTimeout(t); }, []); return ok; }
 export const Btn = ({ kind = 'soft', icon, big, wide, children, class: c, ...p }: BP) => <button type="button" {...p} class={`btn b-${kind}${big ? ' big' : ''}${wide ? ' wide' : ''} ${c ?? ''}`}>{icon && <Icon n={icon} s={big ? 26 : 20} fill={icon === 'play'} />}{children && <span>{children}</span>}</button>;
 export const IconBtn = ({ n, label, ...p }: { n: string; label: string } & Omit<JSX.IntrinsicElements['button'], 'label'>) => <button type="button" {...p} class={`ib ${p.class ?? ''}`} aria-label={label}><Icon n={n} /></button>;
 export const Top = ({ title, to, right, onBack }: { title: string; to?: string; right?: ComponentChildren; onBack?: () => void }) => <header class="top"><IconBtn n="back" label="Back" onClick={() => (onBack ? onBack() : back(to))} /><h1>{title}</h1><div class="top-r">{right}</div></header>;

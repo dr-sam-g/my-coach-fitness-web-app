@@ -47,6 +47,8 @@ export interface Settings {
   pushUrl: string; pushId: string; pushSecret: string; pushOn: boolean;
 }
 export interface State {
+  /** Version of the planning rules this calendar was built with. */
+  rules?: number;
   v: 1; answers: Answers; interviewPos: string | null; interviewDone: boolean; approved: boolean; approvedAt: ISODate | null;
   plans: ActivePlan[]; sessions: Session[]; changes: ChangeNote[]; undo: { label: string; sessions: Session[]; plans: ActivePlan[]; answers?: Answers }[];
   shiftTemplates: ShiftTemplate[]; shifts: Record<ISODate, Shift>;

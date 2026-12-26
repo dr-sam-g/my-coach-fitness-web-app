@@ -24,7 +24,7 @@ export function set(f: (s: State) => State) { const n = f(st); if (n === st) ret
 export function useStore(): State { const [, r] = useReducer((x: number) => x + 1, 0); useEffect(() => { subs.add(r as () => void); return () => void subs.delete(r as () => void); }, []); return st; }
 export function useTick(ms: number) { const [, r] = useReducer((x: number) => x + 1, 0); useEffect(() => { const t = setInterval(() => (r as () => void)(), ms); return () => clearInterval(t); }, [ms]); }
 /** Fill in anything a newer version added, so old saves keep working. */
-export function migrate(s: any): State { const f = freshState(); return { ...f, ...s, answers: withPrefill(s.answers ?? {}), settings: { ...f.settings, ...s.settings, reminders: { ...f.settings.reminders, ...s.settings?.reminders } } }; }
+export function migrate(s: any): State { const f = freshState(); return { ...f, ...s, rules: s.rules ?? 1, answers: withPrefill(s.answers ?? {}), settings: { ...f.settings, ...s.settings, reminders: { ...f.settings.reminders, ...s.settings?.reminders } } }; }
 export async function load() {
   setClock(nowMin);
   try { const s = await kvGet<State>(KEY); if (s) st = migrate(s); } catch { saveError = true; }

@@ -8,6 +8,8 @@ import { addDays, diffDays, dow, monday, nice, toMin, toTime, DAYS_LONG, nowMs }
 export interface DayCtx {
   date: ISODate; off: boolean; shift: Shift | null; realEnd: number; windows: [number, number, 'pre' | 'post' | 'free'][];
   easyOnly: boolean; noHard: boolean; paused: boolean; why: string; maxMin: number; postNight: boolean; other: boolean;
+  /** A very long shift ahead, but time to train before it: short home strength is fine then. */
+  preOk: boolean;
 }
 const LAST = 21 * 60 + 45, READY = 40;
 export function shiftOn(st: State, p: Profile, d: ISODate): Shift | null {
@@ -21,11 +23,11 @@ const span = (s: Shift) => { const a = toMin(s.start); let b = toMin(s.end); if 
 export function dayCtx(st: State, p: Profile, d: ISODate, now: ISODate): DayCtx {
   const over = p.work === 'none' ? 0 : st.settings.overtime * 60;
   const sh = shiftOn(st, p, d), prev = shiftOn(st, p, addDays(d, -1));
-  let free = Math.max(p.earliest, 0); let why = ''; let easyOnly = false, noHard = false, postNight = false;
+  let free = Math.max(p.earliest, 0); let why = ''; let easyOnly = false, noHard = false, postNight = false, long = false;
   if (prev) {
     const [, e] = span(prev); const home = e + (prev.kind === 'oncall' ? 0 : over) + p.commute - 1440;
     if (prev.kind === 'night' && e > 1440) { postNight = true; easyOnly = true; free = Math.max(home + 420, 14 * 60); why = 'you come off a night shift'; }
-    else if (home > -120) { free = Math.max(free, home + 540); easyOnly = true; why = 'your last shift ended late'; }
+    else if (home > -120) { free = Math.max(free, home + 540); if (home > 120) easyOnly = true; else noHard = true; why = 'your last shift ended late'; }
   }
   const windows: DayCtx['windows'] = []; let realEnd = 0;
   if (!sh) windows.push([Math.max(free, p.earliest), LAST, 'free']);
@@ -35,7 +37,7 @@ export function dayCtx(st: State, p: Profile, d: ISODate, now: ISODate): DayCtx 
     else {
       const w1 = a - p.commute - READY - (sh.kind === 'night' ? 90 : 0); if (w1 - free >= 10) windows.push([free, w1, sh.kind === 'night' ? 'free' : 'pre']); // before a night: daytime, with time to nap
       const w2 = realEnd + p.commute + 15; if (LAST - w2 >= 10) windows.push([w2, LAST, 'post']);
-      if (realEnd - a >= 720 && sh.kind !== 'night') { easyOnly = true; why = `your shift is likely to last ${Math.round((realEnd - a) / 60)} hours`; }
+      if (realEnd - a >= 780 && sh.kind !== 'night') { long = !easyOnly && !noHard && windows.some((w) => w[2] === 'pre'); easyOnly = true; why = `your shift is likely to last ${Math.round((realEnd - a) / 60)} hours`; }
       if (sh.kind === 'night') { noHard = true; if (!why) why = 'you work tonight'; }
     }
   }
@@ -53,7 +55,8 @@ export function dayCtx(st: State, p: Profile, d: ISODate, now: ISODate): DayCtx 
   }
   if (p.easyOnly || st.medicalHold) { easyOnly = true; why = 'you still need medical clearance'; }
   const other = p.otherDays.includes(dow(d)); if (other) { noHard = true; if (!why) why = `you usually play ${p.other[0]} that day`; }
-  return { date: d, off: !sh, shift: sh, realEnd, windows, easyOnly, noHard: noHard || easyOnly, paused, why, maxMin: sh ? p.workdayMax : p.offMax, postNight, other };
+  const preOk = long && why.startsWith('your shift is likely');
+  return { preOk, date: d, off: !sh, shift: sh, realEnd, windows, easyOnly, noHard: noHard || easyOnly, paused, why, maxMin: sh ? p.workdayMax : p.offMax, postNight, other };
 }
 type Slot = [number, number];
 export function findSlot(c: DayCtx, minutes: number, out: boolean, prefer: string, busy: Slot[], notBefore = 0): number | null {
@@ -237,29 +240,30 @@ export function planWeek(st: State, p: Profile, week: ISODate, from: ISODate, fi
       const c = ctx.get(d)!; if (c.paused) return; const y = addDays(d, -1), tm = addDays(d, 1); const others = on(d); const mins = others.reduce((x, s) => x + s.minutes, 0);
       const strain = others.some((s) => s.intensity === 'hard' || s.long || s.heavyLegs) || actOn(d).some((a) => a.load > 200);
       const left = use.filter((x) => x >= d); let reason = '';
+      const slot = c.preOk ? findSlot(c, 10, false, 'before', busy(d), nowT(d)) : null; const early = slot !== null && slot < toMin(c.shift!.start);
       const ok = (f: string): boolean => {
         if (f === 'mobility') return true;
-        if (c.easyOnly) { reason ||= `Kept easy because ${c.why}.`; return false; }
+        if (c.easyOnly && !(early && f !== 'mobility')) { reason ||= `Kept easy because ${c.why}.`; return false; }
         if (d === easyDay) { reason ||= 'This is your easy day this week, so your body can catch up.'; return false; }
         const len = mins >= 40 ? 10 : p.home.len; const load = len * (f === 'pull' ? RPE.hard : RPE.moderate);
         if (used() + load > budget - (left.length - 1) * 30) { reason ||= 'Kept easy because your week is already full.'; return false; }
         if (usedUp() + load * (f === 'core' ? 0.4 : 1) + (left.length - 1) * 5 > upMax) { reason ||= 'Upper body has done enough this week, counting home, gym and swimming.'; return false; }
-        if (strain) { reason ||= 'Easy, because today already has a demanding session.'; return false; }
-        if (f === 'pull') { if (c.noHard || pullOn(y) || pullOn(tm) || pullOn(d) || days.filter(hardOn).length >= Math.max(hardCap, 3) || hardOn(d) || (hardOn(y) && hardOn(addDays(d, -2))) || (hardOn(tm) && hardOn(addDays(d, 2))) || (hardOn(y) && hardOn(tm))) { reason ||= c.noHard && c.why ? `No hard pulling because ${c.why}.` : 'Your pulling muscles need a day between hard sessions.'; return false; } if (pain.includes('shoulder') || pain.includes('elbow')) return false; }
+        if (strain && (f === 'pull' || (f === 'push' && others.some((s) => s.upper > 60)))) { reason ||= 'Easy, because today already has a demanding session.'; return false; }
+        if (f === 'pull') { if ((c.noHard && !early) || pullOn(y) || pullOn(tm) || pullOn(d) || days.filter(hardOn).length >= Math.max(hardCap, 3) || hardOn(d) || (hardOn(y) && hardOn(addDays(d, -2))) || (hardOn(tm) && hardOn(addDays(d, 2))) || (hardOn(y) && hardOn(tm))) { reason ||= c.noHard && !early && c.why ? `No hard pulling because ${c.why}.` : 'Your pulling muscles need a day between hard sessions.'; return false; } if (pain.includes('shoulder') || pain.includes('elbow')) return false; }
         if (f === 'push' && (pushOn(y) || pushOn(tm) || pushOn(d) || pain.includes('shoulder') || pain.includes('wrist'))) return false;
         return true;
       };
       const keep = prevDates.get(`focus:${d}`);
-      const order = ['pull', 'push', 'core', 'mobility'].sort((a, b) => quota[b] + (keep === b ? 0.4 : 0) + (b === 'mobility' && (c.easyOnly || d === easyDay || strain) ? 5 : 0) - (quota[a] + (keep === a ? 0.4 : 0) + (a === 'mobility' && (c.easyOnly || d === easyDay || strain) ? 5 : 0)));
+      const order = ['pull', 'push', 'core', 'mobility'].sort((a, b) => quota[b] + (keep === b ? 0.4 : 0) + (b === 'mobility' && ((c.easyOnly && !early) || d === easyDay) ? 5 : 0) - (quota[a] + (keep === a ? 0.4 : 0) + (a === 'mobility' && ((c.easyOnly && !early) || d === easyDay) ? 5 : 0)));
       // the pull focus needs gaps, so take it whenever it is legal and still wanted
       const gapOk = (f: string) => { const need = Math.round(quota[f]); const leftDays = left.length; const last = Math.min(9, ...[1, 2].filter((i) => on(addDays(d, -i)).some((s) => (f === 'pull' ? s.hardPull : s.focus === f)))); return need >= 3 || last >= 3 || leftDays <= need * 2; };
       const spaced = order.filter((f) => f === 'mobility' || f === 'core' || gapOk(f)); order.splice(0, order.length, ...spaced, ...order.filter((f) => !spaced.includes(f)));
       if (quota.pull >= 0.5 && gapOk('pull')) order.unshift('pull');
       const f = order.find((x) => (x === 'mobility' || quota[x] >= 0.34) && ok(x)) ?? 'mobility'; if (f === 'mobility') ok('push');
       quota[f]--;
-      const easy = f === 'mobility'; const want = mins >= 40 || (easy && used() + 45 > budget - (left.length - 1) * 30) ? 10 : easy ? Math.min(15, p.home.len) : p.home.len;
+      const easy = f === 'mobility'; const want = mins >= 40 || strain || (easy && used() + 45 > budget - (left.length - 1) * 30) ? 10 : easy ? Math.min(15, p.home.len) : p.home.len;
       let start: number | null = null, len = want;
-      for (const m of [...new Set([want, 15, 10])].filter((m) => m <= want)) { start = findSlot(c, m, false, p.prefer, busy(d), nowT(d)); len = m; if (start !== null) break; }
+      for (const m of [...new Set([want, 15, 10])].filter((m) => m <= want)) { start = findSlot(c, m, false, early && !easy ? 'before' : p.prefer, busy(d), nowT(d)); len = m; if (start !== null && (!early || easy || start < toMin(c.shift!.start))) break; }
       const w = c.windows.find((x) => start !== null && start >= x[0] && start < x[1]);
       const why = { pull: 'Pulling day. Tomorrow gives those muscles a rest.', push: 'Pushing balances your pulling and protects your shoulders.', core: 'Core strength carries over to every bar skill.', mobility: reason || 'Easy movement keeps your streak and helps you recover.' }[f]! + (start !== null && w?.[2] === 'pre' ? ' Planned before work.' : start !== null && w?.[2] === 'post' && p.prefer === 'before' ? ' Moved after work because the morning is too short.' : start === null ? ' No clear gap today, so do it whenever you can.' : '');
       const counts = [pl.id]; if (tri && f === 'core') counts.push(tri.id); if (mob && easy && mobN-- > 0) counts.push(mob.id);
@@ -340,8 +344,9 @@ export function checkRules(st: State, sessions: Session[], from: ISODate, to: IS
     if (t.some((s) => s.hardPull) && n.some((s) => s.hardPull)) out.push(`${nice(d)}: hard pulling on two days in a row.`);
     if (t.filter((s) => s.intensity === 'hard').length > 1) out.push(`${nice(d)}: more than one hard session.`);
     if (t.some((s) => s.heavyLegs) && n.some(legKey)) out.push(`${nice(d)}: heavy legs the day before a key run or ride.`);
-    if (c.easyOnly && plan.some((s) => s.sport !== 'race' && s.intensity !== 'easy')) out.push(`${nice(d)}: should be easy, because ${c.why}.`);
-    else if (c.noHard && plan.some((s) => s.sport !== 'race' && s.intensity === 'hard')) out.push(`${nice(d)}: no hard session, because ${c.why}.`);
+    const fresh = (s: Session) => c.preOk && s.sport === 'home' && !!s.start && toMin(s.start) < toMin(c.shift!.start);
+    if (c.easyOnly && plan.some((s) => s.sport !== 'race' && s.intensity !== 'easy' && !fresh(s))) out.push(`${nice(d)}: should be easy, because ${c.why}.`);
+    else if (c.noHard && plan.some((s) => s.sport !== 'race' && s.intensity === 'hard' && !fresh(s))) out.push(`${nice(d)}: no hard session, because ${c.why}.`);
     if (c.paused && plan.length) out.push(`${nice(d)}: training is paused.`);
   }
   for (let w = monday(from); w <= to; w = addDays(w, 7)) {

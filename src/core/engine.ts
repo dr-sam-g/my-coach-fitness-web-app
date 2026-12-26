@@ -12,7 +12,10 @@ export const DEFAULT_SHIFTS = [
   { id: 'oncall', name: 'On call', kind: 'oncall' as const, start: '08:00', end: '08:00', codes: ['c', 'oc', 'on call', 'oncall', 'pikett', 'p'] },
   { id: 'off', name: 'Off', kind: 'off' as const, start: '00:00', end: '00:00', codes: ['o', 'off', 'frei', 'x', '-', 'free', 'holiday', 'ferien'] },
 ];
+/** Raise this when the planning rules change, so saved calendars are rebuilt once. */
+export const RULES = 2;
 export const freshState = (): State => ({
+  rules: RULES,
   v: 1, answers: withPrefill({}), interviewPos: null, interviewDone: false, approved: false, approvedAt: null, plans: [], sessions: [], changes: [], undo: [],
   shiftTemplates: DEFAULT_SHIFTS.map((x) => ({ ...x })), shifts: {}, checkins: {}, activities: [], rx: {}, best: {}, skill: {}, tests: [], pains: [], pause: [], custom: [], lastReview: null, volume: 1, reviews: [], food: {}, meals: {},
   settings: { theme: 'auto', sound: true, voice: true, quiet: true, units: 'metric', overtime: 2, quietFrom: '21:30', quietTo: '05:00', reminders: { daily: true, upcoming: true, missed: true, weekly: true, lead: 30 }, pushUrl: '', pushId: '', pushSecret: '', pushOn: false },
@@ -64,6 +67,7 @@ export function undoLast(st: State): State {
 }
 /** Call on every app open: marks missed sessions and extends the calendar. */
 export function rollover(st: State): State {
+  if (st.rules !== RULES) { const t = { ...st, rules: RULES }; return rollover(st.approved ? replan(t, 'home training now has more strength days', 'More strength at home') : t); }
   if (!st.approved) return st; const now = today(); const texts: string[] = []; let missed = 0; const base = st.sessions;
   const paused = (d: ISODate) => st.pause.some((x) => d >= x.from && (!x.to || d <= x.to));
   const sessions = st.sessions.map((s) => { if (s.date < now && s.status === 'planned') { if (paused(s.date)) return { ...s, status: 'skipped' as const }; missed++; if (s.sport !== 'home' || diffDays(now, s.date) <= 2) texts.push(s.key ? `You missed ${s.title.toLowerCase()} on ${nice(s.date)}. It only comes back if there is a safe gap.` : `You missed ${s.title.toLowerCase()} on ${nice(s.date)}. It is let go, not squeezed in.`); return { ...s, status: 'missed' as const }; } return s; });

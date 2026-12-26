@@ -3,7 +3,7 @@ import { SECTION, showAnswer, visible } from '../data/questions';
 import { approve, propose } from '../core/engine';
 import { makePlans } from '../core/profile';
 import { today } from '../core/dates';
-import { Btn, Figure, Icon, IconBtn, Note } from './kit';
+import { Btn, Figure, Icon, IconBtn, Note, useSettled } from './kit';
 import { Flow, rankOf } from './questions';
 import { Proposal } from './plan';
 import { get, go, isIos, set, standalone, toast, useStore } from './store';
@@ -31,6 +31,6 @@ export function AnswerList({ edit }: { edit: (id: string) => void }) {
 const Summary = ({ edit, back, next, later }: { edit: (id: string) => void; back: () => void; next: () => void; later: () => void }) => <div class="iv"><div class="iv-h sb"><IconBtn n="back" label="Back" onClick={back} /><Btn kind="ghost" onClick={later}>Save for later</Btn></div><main class="iv-m"><h1>Did I get this right?</h1><p class="hint">Tap any line to change it.</p><AnswerList edit={edit} /></main><div class="iv-f"><Btn kind="main" big onClick={next}>Show my plan</Btn></div></div>;
 function Offer({ back, later }: { back: () => void; later: () => void }) {
   const st = useStore(); const r = useMemo(() => propose(st, makePlans(st.answers, today())), [st.answers]);
-  const yes = () => { set((s) => approve(s, r.plans)); void navigator.storage?.persist?.(); go('today', true); toast(st.answers.work === 'shifts' ? 'Your plan is live. Add your shifts next.' : 'Your plan is live.', st.answers.work === 'shifts' ? { label: 'Add shifts', run: () => go('calendar/shifts') } : undefined); };
-  return <div class="iv"><div class="iv-h sb"><IconBtn n="back" label="Back to summary" onClick={back} /><Btn kind="ghost" onClick={later}>Save for later</Btn></div><main class="iv-m"><h1>Here is what I suggest</h1><Note>Nothing is in your calendar yet. It starts when you approve.</Note><Proposal st={st} plans={r.plans} conflicts={r.conflicts} /></main><div class="iv-f"><Btn big class="sk" onClick={back}>Change</Btn><Btn kind="go" big onClick={yes}>Approve plan</Btn></div></div>;
+  const ready = useSettled(); const yes = () => { set((s) => approve(s, r.plans)); void navigator.storage?.persist?.(); go('today', true); toast(st.answers.work === 'shifts' ? 'Your plan is live. Add your shifts next.' : 'Your plan is live.', st.answers.work === 'shifts' ? { label: 'Add shifts', run: () => go('calendar/shifts') } : undefined); };
+  return <div class="iv"><div class="iv-h sb"><IconBtn n="back" label="Back to summary" onClick={back} /><Btn kind="ghost" onClick={later}>Save for later</Btn></div><main class="iv-m"><h1>Here is what I suggest</h1><Note>Nothing is in your calendar yet. It starts when you approve.</Note><Proposal st={st} plans={r.plans} conflicts={r.conflicts} /></main><div class="iv-f"><Btn big class="sk" onClick={back}>Change</Btn><Btn kind="go" big disabled={!ready} onClick={yes}>Approve plan</Btn></div></div>;
 }

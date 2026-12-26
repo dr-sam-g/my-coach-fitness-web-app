@@ -4,7 +4,7 @@ import { sampleWeek } from '../core/engine';
 import { reasons, previewPlans } from '../core/apply';
 import { TEMPLATE } from '../data/templates';
 import { DAYS, addDays, dow, nice } from '../core/dates';
-import { Btn, Card, EFFORT, Note, SportIcon, dur } from './kit';
+import { Btn, Card, EFFORT, Note, SportIcon, dur, useSettled } from './kit';
 
 export function WeekList({ list }: { list: Session[] }) {
   if (!list.length) return <p class="hint">Nothing fits in this week.</p>; const first = addDays(list[0].date, -dow(list[0].date));
@@ -22,10 +22,10 @@ export function Proposal({ st, plans, conflicts }: { st: State; plans: ActivePla
 }
 /** Shows the effect of changed answers before anything is saved. */
 export function ChangePreview({ st, answers, plans, apply, cancel, title = 'What would change' }: { st: State; answers: Answers; plans?: ActivePlan[]; apply: (p: ActivePlan[]) => void; cancel: () => void; title?: string }) {
-  const r = useMemo(() => previewPlans(st, answers, plans), [answers, plans]); const word: Record<string, string> = { new: 'New', changed: 'Switched', removed: 'Stops', same: 'Stays' };
+  const ready = useSettled(); const r = useMemo(() => previewPlans(st, answers, plans), [answers, plans]); const word: Record<string, string> = { new: 'New', changed: 'Switched', removed: 'Stops', same: 'Stays' };
   return <div class="iv"><main class="iv-m"><h1>{title}</h1><p class="hint">Nothing is saved until you tap Apply.</p>
     <div class="card list">{r.list.map((x) => <div class="row"><span class="row-t"><b>{x.plan.name}</b><small>{x.state === 'changed' ? `Replaces ${x.was!.name}. ` : ''}Next 14 days: {x.before} → {x.after} sessions</small></span><span class={`tag ${x.state !== 'same' ? 'y' : ''}`}>{word[x.state]}</span></div>)}</div>
     <Conflicts list={r.conflicts} />
     <div class="sec"><h2>In your calendar</h2></div>{r.changes.length ? <Card><ul class="bul">{r.changes.slice(0, 12).map((c) => <li>{c}</li>)}</ul>{r.changes.length > 12 && <small>and {r.changes.length - 12} smaller changes</small>}</Card> : <p class="hint">Your next two weeks stay as they are. Exercises and targets may still adjust.</p>}
-  </main><div class="iv-f"><Btn big onClick={cancel}>Keep as is</Btn><Btn kind="main" big onClick={() => apply(r.plans)}>Apply</Btn></div></div>;
+  </main><div class="iv-f"><Btn big disabled={!ready} onClick={cancel}>Keep as is</Btn><Btn kind="main" big disabled={!ready} onClick={() => apply(r.plans)}>Apply</Btn></div></div>;
 }
