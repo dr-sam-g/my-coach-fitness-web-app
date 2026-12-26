@@ -9,6 +9,8 @@ Chosen without asking, as requested. Everything marked (setting) can be changed 
 - **Home sessions:** bodyweight and pull-up bar only, enforced by a test over every home move and by the import check. 10, 15 or 20 minutes include warm-up and cooldown.
 - **Harder, not longer:** targets move through reps, then tempo, pauses and sets, then a harder move. Advanced skills open only after clean results in the easier ones.
 - **Leg work at home** appears only if no other plan covers legs.
+- **Design:** the day's line-up of moves is the first thing on Today, and the body map is the one bold extra. Both show only real data. Sentence case, one yellow action per screen, no confetti for routine workouts.
+- **Body map:** the main muscle of a move counts a full set, helpers half. It shows sets done, not a made-up recovery score.
 - **Home is mostly strength.** Pull, push and core fill the week, with about one easy day. A work day counts as very long from 13 hours including overtime. Before such a shift short home strength is fine; after it, and after nights, only easy work.
 - **Easy mobility keeps the streak.** Illness, injury or time away pauses it.
 - **Missed sessions** are dropped or replaced within the budget. They are never added on top.

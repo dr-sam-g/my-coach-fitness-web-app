@@ -9,3 +9,9 @@
 | Plans, workouts, cues, recipes, texts | Written for this app | Original work |
 
 Used only while building or testing, not part of the app: Vite, TypeScript, Vitest, sharp, esbuild, PGlite, fit-file-parser, Playwright. No other media is used.
+
+## Design guidance used while building (not part of the app)
+Kept in `.claude/skills` so later work follows the same standard.
+- `frontend-design` by Anthropic, Apache 2.0, github.com/anthropics/skills
+- `mobile-design` by RubenGlez, MIT, github.com/RubenGlez/mobile-design (commit fac8ab4)
+- `web-interface-guidelines` rules by Vercel, MIT, github.com/vercel-labs/web-interface-guidelines

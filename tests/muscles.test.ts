@@ -1,0 +1,13 @@
+import { beforeEach, expect, it } from 'vitest';
+import { at, go } from './helpers';
+import { fromLogs, fromWorkout, lastWeek, ranked, worked } from '../src/core/muscles';
+import { buildWorkout } from '../src/core/workout';
+import { MOVES } from '../src/data/moves';
+import { newActivity } from '../src/core/engine';
+beforeEach(() => at('2027-01-04'));
+const log = (id: string, n: number) => ({ id, sets: Array.from({ length: n }, () => ({ reps: 5 })), effort: 'right' as const, form: 'clean' as const });
+it('counts the main muscle fully and helpers half', () => { const w = worked('push_up'); expect(w.chest).toBe(1); expect(w.triceps).toBe(0.5); expect(fromLogs([log('push_up', 4)]).chest).toBe(4); });
+it('ignores stretches and warm-ups', () => { expect(worked('cat_cow')).toEqual({}); });
+it('every strength move lights up at least one muscle', () => { for (const m of MOVES) if (!['mob', 'warm', 'cardio'].includes(m.fam)) expect(ranked(worked(m.id)).length, m.id).toBeGreaterThan(0); });
+it('pull, push and core sessions look different', () => { const s = go({ history: 'one', gap: 'now', activity: '3.5' }); const top = (f: string) => ranked(fromWorkout(buildWorkout(s, s.sessions.find((x) => x.focus === f)!)))[0][0]; expect(['lats', 'middle back']).toContain(top('pull')); expect(['chest', 'shoulders']).toContain(top('push')); expect(top('core')).toBe('abdominals'); });
+it('only looks at the last seven days', () => { const s = go(); const a = (date: string) => newActivity({ date, start: null, sport: 'home', name: 'x', minutes: 10, rpe: 5, load: 50, upper: 50, lower: 0, source: 'player', countsFor: [], exercises: [log('push_up', 3)] }); expect(lastWeek({ ...s, activities: [a('2027-01-04'), a('2026-12-29'), a('2026-12-28')] }, '2027-01-04').chest).toBe(6); });

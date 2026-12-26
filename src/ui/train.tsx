@@ -1,37 +1,42 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { ActivePlan, Answers, CustomWorkout, ExerciseSpec, PlanKind } from '../core/types';
+import type { ActivePlan, Answers, CustomWorkout, ExerciseSpec, PlanKind, Sport } from '../core/types';
 import { extra, plansAfterEdit, replan } from '../core/engine';
 import { applyPlans, withAnswers } from '../core/apply';
 import { makePlan, phaseOf, profile } from '../core/profile';
 import { planLoads, proven } from '../core/stats';
-import { buildCustom } from '../core/workout';
+import { buildCustom, buildWorkout } from '../core/workout';
 import { withLoad } from '../core/load';
 import { TEMPLATE, TEMPLATES, type Template } from '../data/templates';
 import { MOVE, MOVES } from '../data/moves';
 import { visible } from '../data/questions';
 import { allEx, exName, genericTips, getEx, loadDb, neighbours } from '../core/exdb';
 import { addDays, monday, nice, relDay, today, uid, DAYS, dow } from '../core/dates';
-import { Bar, Btn, Card, Chip, Field, IconBtn, Media, Note, Photos, Row, Seg, Sheet, Stepper, Top, dur } from './kit';
+import { Bar, Btn, Card, Chip, Field, IconBtn, Media, Note, Photos, Row, Seg, Sheet, SPORT, SportIcon, Stepper, Top, dur } from './kit';
 import { back, get, go, set, toast, useStore } from './store';
 import { begin, beginWorkout } from './live';
 import { ChangePreview } from './plan';
 import { Flow } from './questions';
-import { undo } from './session';
+import { Lineup, undo } from './session';
+import { Works } from './body';
+import { fromWorkout, worked } from '../core/muscles';
 
 export const KIND: Record<PlanKind, string> = { home: 'Home', gym: 'Gym', tri: 'Triathlon', run: 'Running', hiit: 'Intervals', mobility: 'Mobility', mixed: 'Mixed' };
 export function Train() {
-  const st = useStore(); const now = today(); const [q, setQ] = useState(false); const pl = planLoads(st, monday(now), addDays(monday(now), 6));
-  return <div class="app"><div class="pt"><h1>Train</h1></div>
-    <div class="two"><Btn kind="main" big icon="bolt" onClick={() => setQ(true)}>Quick workout</Btn><Btn big icon="plus" onClick={() => go('log')}>Log activity</Btn></div>
+  const st = useStore(); const now = today(); const [q, setQ] = useState<QuickKey | null>(null); const pl = planLoads(st, monday(now), addDays(monday(now), 6));
+  return <div class="app"><div class="pt"><h1>Train</h1><Btn icon="plus" onClick={() => go('log')}>Log activity</Btn></div>
+    <div class="sec"><h2>Start something now</h2></div><div class="quick" role="group" aria-label="Quick workouts">{QUICK.map(([k, t, pic]) => <button type="button" class="qt" onClick={() => setQ(k)}><span class="p"><Media id={pic} still /></span><b>{t}</b></button>)}</div>
     <div class="sec"><h2>My plans</h2>{st.approved && <button type="button" onClick={() => go('plans')}>Add a plan</button>}</div>
-    {!st.approved ? <Card><p>Your plans appear here once you finish the interview and approve them.</p><Btn kind="main" onClick={() => go('today')}>Go to the interview</Btn></Card> : pl.map(({ plan: p, planned, done }) => { const ph = phaseOf(p, now); return <Card onClick={() => go(`plan/${p.id}`)}><div class="inl sb"><h2>{p.name}</h2><span class={`tag ${p.paused ? '' : 'y'}`}>{p.paused ? 'Paused' : `Week ${ph.week} of ${p.weeks}`}</span></div><small>{KIND[p.kind]}: {p.goal}. Phase: {ph.name}.</small><Bar v={ph.frac} /><small>{done} of {planned} sessions done this week{p.eventDate ? `. Event on ${nice(p.eventDate)}` : ''}</small></Card>; })}
+    {!st.approved ? <Card><p>Your plans appear here once you finish the interview and approve them.</p><Btn kind="main" onClick={() => go('today')}>Go to the interview</Btn></Card> : pl.map(({ plan: p, planned, done }) => { const ph = phaseOf(p, now); return <button type="button" class="plan" onClick={() => go(`plan/${p.id}`)}><span class="glyph" style={{ '--sc': SPORT[GLYPH[p.kind]].c } as any}><SportIcon s={GLYPH[p.kind]} size={34} /></span><span class="t"><span class="inl sb"><h2>{p.name}</h2><small>{p.paused ? 'Paused' : `Week ${ph.week} of ${p.weeks}`}</small></span><small>{p.goal}</small><Bar v={planned ? done / planned : 0} /><small>{done} of {planned} sessions this week{p.eventDate ? `. Event on ${nice(p.eventDate)}` : ''}</small></span></button>; })}
     <div class="sec"><h2>Library</h2></div><Card class="list"><Row icon="search" title="Exercises" sub={`${MOVES.length} coached home moves and 897 more`} onClick={() => go('exercises')} /><Row icon="calendar" title="Plan templates" sub={`${TEMPLATES.length} plans of several weeks`} onClick={() => go('plans')} /><Row icon="edit" title="My own workouts" sub={st.custom.length ? st.custom.map((c) => c.name).join(', ') : 'Build one from any exercise'} onClick={() => go('custom')} /></Card>
     <div class="sec"><h2>Record</h2></div><Card class="list"><Row icon="pin" title="Track with GPS" sub="Runs and rides, screen on" onClick={() => go('gps')} /><Row icon="file" title="Import from Garmin" sub="FIT, TCX or GPX files" onClick={() => go('import')} /></Card>
-    {q && <Quick close={() => setQ(false)} />}</div>;
+    {q && <Quick k={q} close={() => setQ(null)} />}</div>;
 }
-function Quick({ close }: { close: () => void }) {
-  const st = useStore(); const [m, setM] = useState(15); const opts = [['pull', 'Pull strength'], ['push', 'Push strength'], ['core', 'Core and control'], ['legs', 'Leg strength'], ['full', 'Full body strength'], ['mobility', 'Easy mobility']] as const;
-  return <Sheet title="Quick workout" close={close}><p class="hint">Extra to your plan. It counts in your weekly load, and the rest of the week adapts.</p><Seg label="Length" v={m} opts={[[10, '10 min'], [15, '15 min'], [20, '20 min']]} on={setM} /><Card class="list">{opts.map(([f, t]) => <Row title={t} onClick={() => { close(); begin(st, extra('home', f, m, t)); }} />)}<Row title="Intervals" sub={st.settings.quiet ? 'Without jumping' : 'With jumping'} onClick={() => { close(); begin(st, extra('hiit', 'cardio', m, 'Intervals', { variant: st.settings.quiet ? 'low' : 'high' })); }} /></Card></Sheet>;
+const GLYPH: Record<PlanKind, Sport> = { home: 'home', gym: 'gym', tri: 'swim', run: 'run', hiit: 'hiit', mobility: 'mobility', mixed: 'other' };
+type QuickKey = 'pull' | 'push' | 'core' | 'legs' | 'full' | 'mobility' | 'cardio';
+const QUICK: [QuickKey, string, string][] = [['pull', 'Pull strength', 'pull_up'], ['push', 'Push strength', 'push_up'], ['core', 'Core and control', 'hollow'], ['legs', 'Leg strength', 'squat'], ['full', 'Full body strength', 'pike_push'], ['mobility', 'Easy mobility', 'down_dog'], ['cardio', 'Intervals', 'climber']];
+function Quick({ k, close }: { k: QuickKey; close: () => void }) {
+  const st = useStore(); const [m, setM] = useState(15); const t = QUICK.find((x) => x[0] === k)![1]; const s = useMemo(() => (k === 'cardio' ? extra('hiit', 'cardio', m, t, { variant: st.settings.quiet ? 'low' : 'high' }) : extra('home', k, m, t)), [k, m, st.settings.quiet]); const w = useMemo(() => buildWorkout(st, s), [s]);
+  return <Sheet title={t} close={close} foot={<Btn kind="go" big icon="play" onClick={() => { close(); begin(st, s); }}>Start</Btn>}><Seg label="Length" v={m} opts={[[10, '10 min'], [15, '15 min'], [20, '20 min']]} on={setM} /><div class="line-s"><Lineup w={w} /></div><Works load={fromWorkout(w)} /><small>Extra to your plan. It counts in your weekly load, and the rest of the week adapts.</small></Sheet>;
 }
 export function PlanPage({ id }: { id: string }) {
   const st = useStore(); const p = st.plans.find((x) => x.id === id); if (!p) return <div class="app full"><Top title="Plan" to="train" /><p>This plan is no longer active.</p></div>;
@@ -80,7 +85,7 @@ export function ExercisePage({ id }: { id: string }) {
   const st = useStore(); const [, r] = useState(0); const m = MOVE[id]; useEffect(() => { void loadDb().then(() => r(1)); scrollTo(0, 0); }, [id]); const [photo, setPhoto] = useState(false); const e = getEx(id) ?? (m?.db ? getEx(m.db) : undefined); if (!m && !e) return <div class="app full"><Top title="Exercise" to="exercises" /><p class="hint">Loading</p></div>;
   const near = !m && e ? neighbours(e) : null; const tips = m ? { cues: m.cues, oops: m.oops } : genericTips(e!); const easier = m ? m.easier : near?.easier?.id, harder = m ? m.harder : near?.harder?.id; const pain = st.pains.some((p) => p.moves.includes(id)); const best = proven(st)[id]; const need = m?.needs && Object.entries(m.needs).filter(([k, v]) => (st.best[k] ?? 0) < v);
   return <div class="app full"><Top title={m?.name ?? e!.n} to="exercises" /><div class="media" style={{ background: photo || !m?.anim ? '#fff' : undefined }}>{photo && m?.db ? <Photos id={m.db} name={m.name} /> : <Media id={id} />}</div>{m?.anim && m.db && <Seg label="Picture" v={photo ? 1 : 0} opts={[[0, 'Drawing'], [1, 'Photos']]} on={(v) => setPhoto(!!v)} />}
-    <div class="tags">{(m?.muscles ?? [...e!.p, ...e!.s]).map((x) => <span class="tag">{cap(x)}</span>)}<span class="tag">{cap(m ? LVL(m.lvl) : e!.l)}</span><span class="tag">{m ? (m.bar ? 'Pull-up bar' : m.wall ? 'Wall' : 'Floor only') : cap(e!.q)}</span></div>
+    <div class="tags">{!Object.keys(worked(id)).length && (m?.muscles ?? [...e!.p, ...e!.s]).map((x) => <span class="tag">{cap(x)}</span>)}<span class="tag">{cap(m ? LVL(m.lvl) : e!.l)}</span><span class="tag">{m ? (m.bar ? 'Pull-up bar' : m.wall ? 'Wall' : 'Floor only') : cap(e!.q)}</span></div><Works load={worked(id)} />
     {pain && <Note icon="pain" tone="bad">Left out because it hurt. Clear it under More, Sore areas.</Note>}{best !== undefined && <Note icon="star" tone="ok">Your best: {best}{m ? (m.unit === 'secs' ? ' seconds' : ' clean reps') : ' kg estimated max'}</Note>}{need && need.length > 0 && <Note icon="lock">Your coach adds this after {need.map(([k, v]) => `${MOVE[k].name.toLowerCase()} × ${v}`).join(' and ')}.</Note>}{m?.bar && <Note icon="pain" tone="warn">Check that your bar is secure before you hang.</Note>}
     <Card><h3>Form cues</h3><ul class="bul">{tips.cues.map((x) => <li>{x}</li>)}</ul></Card><Card><h3>Common mistakes</h3><ul class="bul no">{tips.oops.map((x) => <li>{x}</li>)}</ul></Card>{!m && e && e.i.length > 0 && <Card><h3>Step by step</h3><ol class="num">{e.i.map((x) => <li>{x}</li>)}</ol></Card>}
     {(easier || harder) && <Card class="list">{easier && <Row icon="down" title={exName(easier)} sub="Easier" onClick={() => go(`exercise/${easier}`)} />}{harder && <Row icon="up" title={exName(harder)} sub="Harder" onClick={() => go(`exercise/${harder}`)} />}</Card>}<Btn icon="plus" onClick={() => go(`custom/new/${id}`)}>Use in my own workout</Btn></div>;

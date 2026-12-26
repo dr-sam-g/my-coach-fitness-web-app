@@ -13,6 +13,7 @@
 | Tracking: FIT, TCX, GPX, manual, GPS, bests, badges, skills, charts, food | done |
 | Copy for Claude, Import plan | done |
 | Reminders: app side, sender and database tested locally | done, needs the user's own free Supabase project (SETUP.md) |
+| Design pass: line-up on Today, body map, player, finish screen, Train tiles | done |
 | Offline, backup, light and dark | done |
 | Deployment | done, every push to `main` publishes |
 

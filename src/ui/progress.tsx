@@ -13,6 +13,8 @@ import { Bar, Btn, Card, Chip, Icon, Note, Row, Seg, SportIcon, Top, dur } from 
 import { go, set, toast, useStore } from './store';
 import { Line, Weeks } from './charts';
 import { Flow } from './questions';
+import { BodyMap, Works } from './body';
+import { lastWeek, ranked } from '../core/muscles';
 import { ChangePreview } from './plan';
 import { undo } from './session';
 
@@ -25,8 +27,9 @@ function Feature({ st, id, title, fam }: { st: State; id: 'pull_up' | 'push_up';
   return <Card><div class="inl sb"><h2>{title}</h2><b class="disp" style={{ fontSize: '38px' }}>{best}</b></div>{d.length > 0 ? <Line data={d} unit={best === 1 ? 'rep' : 'reps'} color="var(--c-home)" label={title} goal={{ v: goal, l: `Next goal ${goal}` }} /> : <p class="hint">{id === 'pull_up' ? 'Your line starts with the fitness test or your first pull-up session.' : 'Your line starts with the fitness test or your first push-up session.'}</p>}{cur && <Row icon="train" title={`Working on: ${cur.name.toLowerCase()}`} sub={cur.harder && MOVE[cur.harder] ? `Next step: ${MOVE[cur.harder].name.toLowerCase()}` : 'Top of the ladder'} onClick={() => go(`exercise/${cur.id}`)} />}</Card>;
 }
 function Over({ st }: { st: State }) {
-  const s = streak(st), w = weekSummary(st), now = today(); const wk = weekTotals(st); const pl = planLoads(st, monday(now), addDays(monday(now), 6)); const bd = badges(st); const [all, setAll] = useState(false); const show = all ? bd : [...bd.filter((b) => b.got), ...bd.filter((b) => !b.got).sort((a, b) => b.prog - a.prog)].slice(0, 6); const pbs = Object.entries(proven(st)); const [, r] = useState(0); useEffect(() => { if (pbs.some(([k]) => !MOVE[k])) void loadDb().then(() => r(1)); }, []); const [more, setMore] = useState(false);
+  const s = streak(st), w = weekSummary(st), now = today(); const wk = weekTotals(st); const mus = lastWeek(st, now); const pl = planLoads(st, monday(now), addDays(monday(now), 6)); const bd = badges(st); const [all, setAll] = useState(false); const show = all ? bd : [...bd.filter((b) => b.got), ...bd.filter((b) => !b.got).sort((a, b) => b.prog - a.prog)].slice(0, 6); const pbs = Object.entries(proven(st)); const [, r] = useState(0); useEffect(() => { if (pbs.some(([k]) => !MOVE[k])) void loadDb().then(() => r(1)); }, []); const [more, setMore] = useState(false);
   return <><div class="stats"><div class="stat"><b>{s.now}</b><small>day streak, best {s.best}</small></div><div class="stat"><b>{w.done}</b><small>sessions this week</small></div><div class="stat"><b>{w.minutes}</b><small>minutes this week</small></div></div>
+    <Card><div><h2>Muscles, last 7 days</h2></div>{ranked(mus).length ? <><Works load={mus} sets /><small>Counts strength sets. Helping muscles count half. Runs, rides and swims are not included.</small></> : <div class="works"><BodyMap load={{}} /><p class="hint">Finish a strength workout and the muscles you trained light up here.</p></div>}</Card>
     <Feature st={st} id="pull_up" title="Pull-ups" fam="pull" /><Feature st={st} id="push_up" title="Push-ups" fam="push" />
     <Card class="list"><Row icon="clock" title="Fitness test" sub={st.tests.length ? `Last on ${nice(st.tests.at(-1)!.date)}` : 'Push-ups, pull-ups, hang and plank'} onClick={() => go('test')} /></Card>
     <Card><h2>Weekly load</h2>{wk.some((x) => x.total) ? <Weeks rows={wk} /> : <p class="hint">Finish or log a session to see your weeks here.</p>}</Card>

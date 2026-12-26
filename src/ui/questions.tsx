@@ -42,7 +42,7 @@ export function Flow({ a, setA, pos, setPos, list, done, exit, exitLabel, later,
   const empty = (() => { const v = shown(q, a); return v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length); })(); const need = q.id === 'plans';
   return <div class="iv" key={q.id}>
     <div class="iv-h">{i > 0 ? <IconBtn n="back" label="Previous question" onClick={() => setPos(qs[i - 1].id)} /> : <IconBtn n="close" label={exitLabel} onClick={exit} />}<Bar v={(i + 1) / (qs.length + 1)} />{later && <Btn kind="ghost" onClick={later}>Save for later</Btn>}</div>
-    <main class="iv-m"><div class="kick">{SECTION[q.sec]} · {i + 1} of {qs.length}</div><h1 ref={top} tabIndex={-1} class="quiet-focus">{q.title}</h1>{q.help && <p class="hint">{q.help}</p>}
+    <main class="iv-m"><div class="kick">{SECTION[q.sec]}, {i + 1} of {qs.length}</div><h1 ref={top} tabIndex={-1} class="quiet-focus">{q.title}</h1>{q.help && <p class="hint">{q.help}</p>}
       {q.move && a['test.mode'] === 'now' && <div class="movebox"><Media id={q.move} /></div>}{q.id === 'test.pushups' && a['test.mode'] === 'now' && <Note icon="pain" tone="warn">Stop at once if you feel chest pain, faint or badly short of breath.</Note>}
       <QBody q={q} a={a} set={(v) => { const n = { ...ar.current, [q.id]: v }; ar.current = n; setA(n); }} next={next} /></main>
     <div class="iv-f">{!need && <Btn class="sk" big onClick={skip}>Skip</Btn>}<Btn kind="main" big disabled={empty} onClick={next}>{i === qs.length - 1 ? last : 'Next'}</Btn></div>
