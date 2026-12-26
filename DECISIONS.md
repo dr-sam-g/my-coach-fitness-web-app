@@ -37,6 +37,14 @@ Chosen without asking, as requested. Everything marked (setting) can be changed 
 - "Copy for Claude" leaves out age, height, weight, health, free text and work limits unless you switch them on.
 - Reminders send a push address and a list of times with one of four kinds. The words of a notification are written on the phone.
 
+## Garmin
+- Garmin gives direct access to companies only, so the app uses Intervals.icu, a free service linked to Garmin, with the user's own key.
+- The key, sleep and pulse are stored beside the app data. They are never in a backup or in "Copy for Claude". Only the name, time, type and exercises of planned sessions are sent.
+- The next 7 days are sent. Runs, rides and swims have steps or sets, strength arrives as a list because Intervals.icu has no counted strength sets.
+- Every entry the app creates starts with `mycoach:` in its external id. Other calendar entries are never changed.
+- A workout done in the app and recorded on the watch counts once. A deleted activity stays deleted.
+- The watch suggests the sleep answer in the check-in. The plan only changes after the user saves it.
+
 ## Technology
 - Preact, TypeScript and Vite, with a hand-written service worker. Relative paths, so any repository name works.
 - 897 library exercises with photos (14 MB) load when viewed. All home moves are stored for offline use at once, and Settings can store the rest.

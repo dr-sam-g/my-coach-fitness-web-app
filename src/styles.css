@@ -125,3 +125,4 @@ body:before{content:'';position:fixed;inset:0 0 auto;height:var(--sat);backgroun
 @media (max-height:700px){.lead{min-height:112px;grid-template-columns:minmax(0,1fr) 122px}.lead .fig-w{height:126px}.lead .fig-w .photos{height:108px}.lead h2{font-size:34px}.mi{padding:5px 0}.hero.stage{gap:9px;padding-bottom:14px}.stage .btn.big{min-height:58px}.stage .seg button{min-height:44px}}
 .mi>span small{margin-left:4px}
 .pl .photos,.hero .photos{background:none}.pl .photos img{border-radius:18px}.lvnow .photos img,.goal .photos img,.tile .photos img,.qt .photos img,.lead .photos img{object-fit:cover}
+a.btn{text-decoration:none}

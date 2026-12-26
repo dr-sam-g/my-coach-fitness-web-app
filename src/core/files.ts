@@ -2,7 +2,7 @@ import type { Activity, Session, Sport, State } from './types';
 import { split } from './load';
 import { diffDays, uid, zurich, toMin, today } from './dates';
 
-export interface Raw { sport: Sport; epoch: number; minutes: number; km?: number; hr?: number; ascent?: number; track?: [number, number][]; name: string; source: 'fit' | 'tcx' | 'gpx' }
+export interface Raw { sport: Sport; epoch: number; minutes: number; km?: number; hr?: number; ascent?: number; track?: [number, number][]; name: string; source: 'fit' | 'tcx' | 'gpx' | 'garmin' }
 const SPORTS: [RegExp, Sport][] = [[/multi|triathlon|transition/i, 'brick'], [/run|jog|treadmill/i, 'run'], [/bik|cycl|ride|virtualride/i, 'bike'], [/swim|pool|open.?water/i, 'swim'], [/strength|weight|training|gym|fitness/i, 'gym'], [/yoga|pilates|stretch|mobility/i, 'mobility']];
 export const sportOf = (s: string): Sport => SPORTS.find(([r]) => r.test(s))?.[1] ?? 'other';
 export function metres(a: [number, number], b: [number, number]) { const R = 6371000, r = Math.PI / 180; const dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r; const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); }
@@ -59,11 +59,13 @@ export function toActivity(r: Raw, age: number | null): Activity {
   const z = zurich(r.epoch); const max = 208 - 0.7 * (age ?? 35); const f = r.hr ? r.hr / max : 0; const rpe = r.hr ? (f < 0.65 ? 2.5 : f < 0.75 ? 3.5 : f < 0.83 ? 5 : f < 0.9 ? 7 : 8.5) : 4.5; const minutes = Math.max(1, Math.round(r.minutes)); const load = Math.round(minutes * rpe); const [u, l] = split(r.sport, r.sport === 'gym' ? 'full' : 'cardio');
   return { id: uid(), date: z.date, start: z.time, startEpoch: r.epoch, sport: r.sport, name: r.name, minutes, rpe, km: r.km ? Math.round(r.km * 100) / 100 : undefined, hr: r.hr, ascent: r.ascent, load, upper: Math.round(load * u), lower: Math.round(load * l), source: r.source, countsFor: [], track: r.track };
 }
+/** A watch calls all of these strength or cardio, so the names may differ. */
+const INDOOR: Sport[] = ['home', 'gym', 'hiit', 'mobility'];
 /** Same workout recorded twice (watch and phone, or the same file again)? */
 export function findDuplicate(a: Activity, list: Activity[]): Activity | undefined {
   return list.find((b) => {
     if (b.id === a.id) return false;
-    if (a.startEpoch && b.startEpoch) { const gap = Math.abs(a.startEpoch - b.startEpoch) / 60000; if (gap <= 3 && Math.abs(a.minutes - b.minutes) <= Math.max(4, a.minutes * 0.2)) return true; const s = Math.max(a.startEpoch, b.startEpoch), e = Math.min(a.startEpoch + a.minutes * 60000, b.startEpoch + b.minutes * 60000); return a.sport === b.sport && (e - s) / 60000 > Math.min(a.minutes, b.minutes) * 0.6; }
+    if (a.startEpoch && b.startEpoch) { const gap = Math.abs(a.startEpoch - b.startEpoch) / 60000; if (gap <= 3 && Math.abs(a.minutes - b.minutes) <= Math.max(4, a.minutes * 0.2)) return true; const s = Math.max(a.startEpoch, b.startEpoch), e = Math.min(a.startEpoch + a.minutes * 60000, b.startEpoch + b.minutes * 60000); return (a.sport === b.sport || (INDOOR.includes(a.sport) && INDOOR.includes(b.sport))) && (e - s) / 60000 > Math.min(a.minutes, b.minutes) * 0.6; }
     return a.date === b.date && a.sport === b.sport && Math.abs(a.minutes - b.minutes) <= Math.max(5, a.minutes * 0.2) && (!a.start || !b.start || Math.abs(toMin(a.start) - toMin(b.start)) <= 45);
   });
 }
@@ -76,7 +78,7 @@ export function matchSession(a: Activity, sessions: Session[]): Session | undefi
 /** Adds an activity, ticks off the matching session and keeps the richer copy of a duplicate. */
 export function addActivity(st: State, a: Activity): { state: State; result: 'added' | 'duplicate' | 'matched'; session?: Session } {
   const dup = findDuplicate(a, st.activities);
-  if (dup) { const merged = { ...dup, km: dup.km ?? a.km, hr: dup.hr ?? a.hr, ascent: dup.ascent ?? a.ascent, track: dup.track ?? a.track, startEpoch: dup.startEpoch ?? a.startEpoch }; return { state: { ...st, activities: st.activities.map((x) => (x.id === dup.id ? merged : x)) }, result: 'duplicate' }; }
+  if (dup) { const merged = { ...dup, km: dup.km ?? a.km, hr: dup.hr ?? a.hr, ascent: dup.ascent ?? a.ascent, track: dup.track ?? a.track, startEpoch: dup.startEpoch ?? a.startEpoch, extId: dup.extId ?? a.extId }; return { state: { ...st, activities: st.activities.map((x) => (x.id === dup.id ? merged : x)) }, result: 'duplicate' }; }
   const s = a.sessionId ? st.sessions.find((x) => x.id === a.sessionId) : matchSession(a, st.sessions);
   const act = s ? { ...a, sessionId: s.id, countsFor: s.countsFor, focus: a.focus ?? s.focus, hardPull: a.hardPull ?? (s.hardPull && ['gym', 'home'].includes(a.sport)) } : a;
   return { state: { ...st, activities: [...st.activities, act].sort((x, y) => x.date.localeCompare(y.date) || (x.start ?? '').localeCompare(y.start ?? '')), sessions: s ? st.sessions.map((x) => (x.id === s.id ? { ...x, status: 'done' as const, activityId: act.id, date: act.date } : x)) : st.sessions }, result: s ? 'matched' : 'added', session: s };

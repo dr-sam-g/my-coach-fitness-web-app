@@ -33,7 +33,7 @@ export interface ExerciseLog { id: string; sets: SetLog[]; effort: 'easy' | 'rig
 export interface Activity {
   id: string; date: ISODate; start: string | null; sport: Sport; name: string; minutes: number; rpe: number;
   km?: number; hr?: number; ascent?: number; load: number; upper: number; lower: number;
-  source: 'player' | 'manual' | 'gps' | 'fit' | 'tcx' | 'gpx'; sessionId?: string; countsFor: string[];
+  source: 'player' | 'manual' | 'gps' | 'fit' | 'tcx' | 'gpx' | 'garmin'; extId?: string; sessionId?: string; countsFor: string[];
   exercises?: ExerciseLog[]; track?: [number, number][]; note?: string; focus?: Focus; hardPull?: boolean; startEpoch?: number;
 }
 export interface Rx { reps?: number; secs?: number; kg?: number; good: number; bad: number; lastUp?: ISODate }

@@ -15,6 +15,9 @@ import { begin, getLive, putLive } from './live';
 import { SessionRow, SessionSheet, undo, ItemList, amount } from './session';
 import { ArrivedRow, LevelRow } from './level';
 import { MOVE } from '../data/moves';
+import { Night } from './garmin';
+import { getLink } from './garmin-sync';
+import { sleepGrade } from '../core/garmin';
 import { Welcome } from './interview';
 
 const HOMEY = ['home', 'mobility', 'hiit'];
@@ -38,6 +41,7 @@ export function Today() {
       : did.length ? <section class="hero done"><h2>Done for today</h2><p>{coachLine(st, 'done')}</p><small>{dur(did.reduce((x, a) => x + a.minutes, 0))} trained. {st.sessions.find((s) => s.date === addDays(now, 1) && s.status === 'planned') ? `Tomorrow: ${st.sessions.find((s) => s.date === addDays(now, 1) && s.status === 'planned')!.title.toLowerCase()}.` : 'Nothing planned tomorrow.'}</small></section>
       : <section class="hero"><h2>Rest day</h2><p>{coachLine(st, 'rest')}</p><Btn kind="go" big wide icon="play" onClick={() => begin(st, extra('home', 'mobility', 10, 'Easy mobility'))}>10 easy minutes</Btn></section>}
     {rest.length > 0 && <><div class="sec"><h2>{hero ? 'Also today' : 'Today'}</h2></div>{rest.map((s) => <SessionRow s={s} open={(x) => setOpen(x.id)} />)}</>}
+    <Night />
     {!st.checkins[now] ? <Card class="list"><Row icon="heart" title="How are you today?" sub="Four taps. Your plan adjusts to it." onClick={() => setSheet('check')} /></Card> : <Card class="list"><Row icon="heart" title={`Readiness ${readiness(st.checkins[now])} of 100`} sub={readiness(st.checkins[now]) < 45 ? 'A low day. Keep it easy.' : readiness(st.checkins[now]) > 70 ? 'Good to go.' : 'Fine for normal training.'} onClick={() => setSheet('check')} /></Card>}
     {review && <Card><h2>Four weeks done</h2><p>A few short questions keep your plan honest.</p><Btn kind="main" wide onClick={() => go('review')}>Start the review</Btn></Card>}
     {news.length > 0 && <><div class="sec"><h2>What changed</h2>{st.undo.length > 0 && <button type="button" onClick={undo}>Undo</button>}</div><Card class="list">{news.map((c) => <Row title={c.text} sub={c.reason && !c.text.includes('because') ? `Because ${c.reason}.` : undefined} />)}</Card></>}
@@ -74,11 +78,11 @@ function Adapt({ id, close }: { id: string; close: () => void }) {
 }
 const Q5: [keyof Omit<CheckIn, 'soreAreas'>, string, string, string][] = [['sleep', 'Sleep', 'Terrible', 'Great'], ['energy', 'Energy', 'Empty', 'Full'], ['soreness', 'Soreness', 'None', 'A lot'], ['stress', 'Stress', 'None', 'A lot']];
 function Check({ close }: { close: () => void }) {
-  const st = useStore(); const now = today(); const [c, setC] = useState<Partial<CheckIn>>(st.checkins[now] ?? { soreAreas: [] }); const ok = Q5.every(([k]) => c[k]);
+  const st = useStore(); const now = today(); const slept = st.checkins[now] ? null : sleepGrade(getLink()?.well.find((w) => w.date === now)); const [c, setC] = useState<Partial<CheckIn>>(st.checkins[now] ?? { soreAreas: [], ...(slept ? { sleep: slept } : {}) }); const ok = Q5.every(([k]) => c[k]);
   const save = () => {
     const before = get().sessions; set((s) => { let n = replan({ ...s, checkins: { ...s.checkins, [now]: c as CheckIn } }, readiness(c as CheckIn) < 45 ? 'your check-in says you need an easier day' : 'of your check-in', 'Check-in'); const h = n.sessions.find((x) => x.date === now && x.sport === 'home' && x.status === 'planned'); if (h && (c.soreAreas?.length || h.mods?.sore?.length)) n = adapt(n, h.id, { mods: { sore: c.soreAreas } }); return n; });
     close(); const r = readiness(c as CheckIn); toast(get().sessions !== before && r < 45 ? 'Thanks. Today is easier now.' : r >= 45 ? 'Thanks. Your plan fits how you feel.' : 'Thanks. Take it easy today.');
   };
-  return <Sheet title="How are you today?" close={close} foot={<Btn kind="main" big disabled={!ok} onClick={save}>Save</Btn>}>{Q5.map(([k, l, a, b]) => <Card><h3>{l}</h3><div><div class="faces" role="radiogroup" aria-label={l}>{[1, 2, 3, 4, 5].map((n) => <button type="button" role="radio" aria-checked={c[k] === n} aria-label={`${l} ${n} of 5`} class={c[k] === n ? 'on' : ''} onClick={() => setC({ ...c, [k]: n })}>{n}</button>)}</div><div class="ends"><small>{a}</small><small>{b}</small></div></div></Card>)}
+  return <Sheet title="How are you today?" close={close} foot={<Btn kind="main" big disabled={!ok} onClick={save}>Save</Btn>}>{Q5.map(([k, l, a, b]) => <Card><h3>{l}</h3><div><div class="faces" role="radiogroup" aria-label={l}>{[1, 2, 3, 4, 5].map((n) => <button type="button" role="radio" aria-checked={c[k] === n} aria-label={`${l} ${n} of 5`} class={c[k] === n ? 'on' : ''} onClick={() => setC({ ...c, [k]: n })}>{n}</button>)}</div><div class="ends"><small>{a}</small><small>{b}</small></div>{k === 'sleep' && slept ? <small>Filled in from your watch. Change it if it felt different.</small> : null}</div></Card>)}
     {(c.soreness ?? 0) >= 3 && <Card><h3>Where?</h3><div class="chips">{FOCI.map(([f, l]) => <Chip on={c.soreAreas?.includes(f)} onClick={() => setC({ ...c, soreAreas: c.soreAreas?.includes(f) ? c.soreAreas.filter((x) => x !== f) : [...(c.soreAreas ?? []), f] })}>{l}</Chip>)}</div></Card>}</Sheet>;
 }

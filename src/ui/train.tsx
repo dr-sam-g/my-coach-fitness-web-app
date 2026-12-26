@@ -18,19 +18,21 @@ import { ChangePreview } from './plan';
 import { Flow } from './questions';
 import { Lineup, undo } from './session';
 import { Works } from './body';
+import { garminLine } from './garmin';
+import { useLink } from './garmin-sync';
 import { gearText, GoalStrip, homeOn } from './level';
 import { fromWorkout, worked } from '../core/muscles';
 
 export const KIND: Record<PlanKind, string> = { home: 'Home', gym: 'Gym', tri: 'Triathlon', run: 'Running', hiit: 'Intervals', mobility: 'Mobility', mixed: 'Mixed' };
 export function Train() {
-  const st = useStore(); const now = today(); const [q, setQ] = useState<QuickKey | null>(null); const pl = planLoads(st, monday(now), addDays(monday(now), 6));
+  const st = useStore(); const now = today(); useLink(); const [q, setQ] = useState<QuickKey | null>(null); const pl = planLoads(st, monday(now), addDays(monday(now), 6));
   return <div class="app"><div class="pt"><h1>Train</h1><Btn icon="plus" onClick={() => go('log')}>Log activity</Btn></div>
     <div class="sec"><h2>Start something now</h2></div><div class="quick" role="group" aria-label="Quick workouts">{QUICK.map(([k, t, pic]) => <button type="button" class="qt" data-focus={k} onClick={() => setQ(k)}><span class="p"><Media id={pic} still /></span><b>{t}</b></button>)}</div>
     <div class="sec"><h2>My plans</h2>{st.approved && <button type="button" onClick={() => go('plans')}>Add a plan</button>}</div>
     {!st.approved ? <Card><p>Your plans appear here once you finish the interview and approve them.</p><Btn kind="main" onClick={() => go('today')}>Go to the interview</Btn></Card> : pl.map(({ plan: p, planned, done }) => { const ph = phaseOf(p, now); return <button type="button" class="plan" onClick={() => go(`plan/${p.id}`)}><span class="glyph" style={{ '--sc': SPORT[GLYPH[p.kind]].c } as any}><SportIcon s={GLYPH[p.kind]} size={34} /></span><span class="t"><span class="inl sb"><h2>{p.name}</h2><small>{p.paused ? 'Paused' : `Week ${ph.week} of ${p.weeks}`}</small></span><small>{p.goal}</small><Bar v={planned ? done / planned : 0} /><small>{done} of {planned} sessions this week{p.eventDate ? `. Event on ${nice(p.eventDate)}` : ''}</small></span></button>; })}
     {homeOn(st) && <><div class="sec"><h2>Big skills</h2><button type="button" onClick={() => go('goals')}>{profile(st.answers).home.goals.length ? 'All goals' : 'Pick a goal'}</button></div><GoalStrip st={st} /></>}
     <div class="sec"><h2>Library</h2></div><Card class="list">{homeOn(st) && <Row icon="train" title="My equipment" sub={gearText(st)} onClick={() => go('gear')} />}<Row icon="search" title="Exercises" sub={`${MOVES.length} coached home moves and 897 more`} onClick={() => go('exercises')} /><Row icon="calendar" title="Plan templates" sub={`${TEMPLATES.length} plans of several weeks`} onClick={() => go('plans')} /><Row icon="edit" title="My own workouts" sub={st.custom.length ? st.custom.map((c) => c.name).join(', ') : 'Build one from any exercise'} onClick={() => go('custom')} /></Card>
-    <div class="sec"><h2>Record</h2></div><Card class="list"><Row icon="pin" title="Track with GPS" sub="Runs and rides, screen on" onClick={() => go('gps')} /><Row icon="file" title="Import from Garmin" sub="FIT, TCX or GPX files" onClick={() => go('import')} /></Card>
+    <div class="sec"><h2>Record</h2></div><Card class="list"><Row icon="pin" title="Track with GPS" sub="Runs and rides, screen on" onClick={() => go('gps')} /><Row icon="watch" title="Garmin" sub={garminLine()} onClick={() => go('garmin')} /><Row icon="file" title="Import a file" sub="FIT, TCX or GPX" onClick={() => go('import')} /></Card>
     {q && <Quick k={q} close={() => setQ(null)} />}</div>;
 }
 const GLYPH: Record<PlanKind, Sport> = { home: 'home', gym: 'gym', tri: 'swim', run: 'run', hiit: 'hiit', mobility: 'mobility', mixed: 'other' };
