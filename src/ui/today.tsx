@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'preact/hooks';
+import { levelAsk } from '../core/level';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CheckIn, Focus, Session, State } from '../core/types';
 import { adapt, extra, replan } from '../core/engine';
 import { buildWorkout, envOf } from '../core/workout';
@@ -8,10 +9,12 @@ import { coachLine, streak } from '../core/stats';
 import { profile } from '../core/profile';
 import { QMAP } from '../data/questions';
 import { addDays, dow, diffDays, monday, nice, nowMs, today, zurich, DAYS } from '../core/dates';
-import { Btn, Card, Chip, EFFORT, Icon, Note, Row, Seg, Sheet, SPORT, Toggle, dur } from './kit';
+import { Btn, Card, Chip, EFFORT, Icon, Media, Note, Row, Seg, Sheet, SPORT, Toggle, dur } from './kit';
 import { get, go, set, standalone, isIos, toast, useStore } from './store';
 import { begin, getLive, putLive } from './live';
-import { SessionRow, SessionSheet, undo, ItemList, Lineup } from './session';
+import { SessionRow, SessionSheet, undo, ItemList, amount } from './session';
+import { ArrivedRow, LevelRow } from './level';
+import { MOVE } from '../data/moves';
 import { Welcome } from './interview';
 
 const HOMEY = ['home', 'mobility', 'hiit'];
@@ -23,13 +26,15 @@ export function Today() {
   if (!st.approved) return <Welcome />;
   const now = today(); const all = st.sessions.filter((s) => s.date === now && s.status !== 'skipped'); const hero = all.find((s) => s.status === 'planned' && HOMEY.includes(s.sport)) ?? all.find((s) => s.status === 'planned'); const rest = all.filter((s) => s !== hero); const did = st.activities.filter((a) => a.date === now); const pause = pausedOn(st, now); const sk = streak(st); const live = getLive(); const p = profile(st.answers); const shift = shiftOn(st, p, now);
   const w0 = monday(now); const review = st.lastReview && diffDays(now, st.lastReview) >= 28; const news = st.changes.filter((c) => nowMs() - Date.parse(c.at) < 36 * 36e5).slice(0, 3); const missed = st.sessions.some((s) => s.date === addDays(now, -1) && s.status === 'missed');
-  return <div class="app"><div class="pt"><div><h1>{nice(now)}</h1><p>{shift ? `${shift.name} ${shift.start} to ${shift.end}` : p.work !== 'none' ? 'Day off' : 'Today'}</p></div><button type="button" class="streak" aria-label={`Streak: ${sk.now} days`} onClick={() => go('progress')}><Icon n="flame" fill />{sk.now}</button></div>
-    <div class="days" aria-label="This week">{Array.from({ length: 7 }, (_, i) => { const d = addDays(w0, i); const got = st.activities.some((a) => a.date === d); return <button type="button" class={`${got ? 'got' : ''} ${d === now ? 'is' : ''}`} aria-label={`${nice(d)}${got ? ', trained' : ''}`} onClick={() => go(`calendar/${d}`)}><small>{DAYS[i]}</small>{got ? <Icon n="check" s={18} /> : <span class="dots">{st.sessions.filter((s) => s.date === d && s.status === 'planned').slice(0, 3).map((s) => <i style={{ '--sc': SPORT[s.sport].c } as any} />)}</span>}</button>; })}</div>
+  const sub = shift ? `${shift.name} ${shift.start} to ${shift.end}` : p.work !== 'none' ? 'Day off' : 'Today'; const flame = <button type="button" class="streak" aria-label={`Streak: ${sk.now} days`} onClick={() => go('progress')}><Icon n="flame" fill />{sk.now}</button>;
+  const stage = !!hero && !st.medicalHold && !pause; const days = <div class="days" aria-label="This week">{Array.from({ length: 7 }, (_, i) => { const d = addDays(w0, i); const got = st.activities.some((a) => a.date === d); return <button type="button" class={`${got ? 'got' : ''} ${d === now ? 'is' : ''}`} aria-label={`${nice(d)}${got ? ', trained' : ''}`} onClick={() => go(`calendar/${d}`)}><small>{DAYS[i]}</small>{got ? <Icon n="check" s={18} /> : <span class="dots">{st.sessions.filter((s) => s.date === d && s.status === 'planned').slice(0, 3).map((s) => <i style={{ '--sc': SPORT[s.sport].c } as any} />)}</span>}</button>; })}</div>;
+  return <div class={`app ${stage ? 'staged' : ''}`}>{stage ? <Hero s={hero} st={st} top={<div class="pt"><div><h1>{nice(now)}</h1><p>{sub}</p></div>{flame}</div>} adapt={() => setSheet('adapt')} list={() => setSheet('list')} /> : <div class="pt"><div><h1>{nice(now)}</h1><p>{sub}</p></div>{flame}</div>}
+    {days}
     {live && live.phase !== 'finish' && <Note icon="play" tone="warn"><b>{live.w.title} is still open.</b><div class="inl" style={{ marginTop: '8px' }}><Btn kind="main" onClick={() => go('play')}>Continue</Btn><Btn onClick={() => { putLive(null); toast('Workout discarded'); }}>Discard</Btn></div></Note>}
     {live?.phase === 'finish' && <Note icon="check" tone="ok"><b>Save your last workout.</b><div style={{ marginTop: '8px' }}><Btn kind="main" onClick={() => go('play')}>Finish it</Btn></div></Note>}
     {st.medicalHold ? <Note icon="pain" tone="bad"><b>Training is on hold.</b> You reported a warning sign on {nice(st.medicalHold)}. Please see a doctor first.<div style={{ marginTop: '10px' }}><Btn onClick={() => go('stop')}>What to do now</Btn></div></Note>
       : pause ? <Card><h2>{pause.why === 'ill' ? 'Get well first' : pause.why === 'injured' ? 'Time to heal' : 'Taking a break'}</h2><p>{coachLine(st, 'paused')}</p>{pause.to && <small>Paused until {nice(pause.to)}</small>}<Btn kind="main" wide onClick={() => { endPause(); }}>I am ready again</Btn></Card>
-      : hero ? <Hero s={hero} st={st} adapt={() => setSheet('adapt')} list={() => setSheet('list')} first={missed ? 'missed' : hero.focus === 'mobility' ? 'rest' : 'start'} />
+      : hero ? <><p class="say">{coachLine(st, missed ? 'missed' : hero.focus === 'mobility' ? 'rest' : 'start')}{whyLine(st, hero)}</p>{levelAsk(st) === 'new' && <LevelRow st={st} />}<Card class="list">{levelAsk(st) !== 'new' && <LevelRow st={st} />}<ArrivedRow st={st} /></Card></>
       : did.length ? <section class="hero done"><h2>Done for today</h2><p>{coachLine(st, 'done')}</p><small>{dur(did.reduce((x, a) => x + a.minutes, 0))} trained. {st.sessions.find((s) => s.date === addDays(now, 1) && s.status === 'planned') ? `Tomorrow: ${st.sessions.find((s) => s.date === addDays(now, 1) && s.status === 'planned')!.title.toLowerCase()}.` : 'Nothing planned tomorrow.'}</small></section>
       : <section class="hero"><h2>Rest day</h2><p>{coachLine(st, 'rest')}</p><Btn kind="go" big wide icon="play" onClick={() => begin(st, extra('home', 'mobility', 10, 'Easy mobility'))}>10 easy minutes</Btn></section>}
     {rest.length > 0 && <><div class="sec"><h2>{hero ? 'Also today' : 'Today'}</h2></div>{rest.map((s) => <SessionRow s={s} open={(x) => setOpen(x.id)} />)}</>}
@@ -42,14 +47,18 @@ export function Today() {
   </div>;
 }
 export const endPause = () => { const n = today(); set((s) => replan({ ...s, pause: s.pause.map((x) => (n >= x.from && (!x.to || n <= x.to) ? { ...x, to: addDays(n, -1) } : x)).filter((x) => !x.to || x.to >= x.from) }, 'you are back', 'End pause')); toast('Welcome back. The first days start gently.'); };
-function Hero({ s, st, adapt: ad, list, first }: { s: Session; st: State; adapt: () => void; list: () => void; first: 'start' | 'rest' | 'missed' }) {
-  const w = useMemo(() => buildWorkout(st, s), [s, st.rx, st.settings.quiet, st.pains, st.answers, st.best]); const homey = s.sport === 'home' || s.sport === 'mobility'; const quiet = s.mods?.quiet ?? st.settings.quiet; const why = (Array.isArray(st.answers.why) ? st.answers.why : []).map((x: string) => QMAP.why.opts!.find((o) => o.v === x)?.l).filter(Boolean); const wt = st.answers.whyText || why[dow(s.date) % Math.max(1, why.length)];
-  return <section class="hero today"><div><div class="meta"><span>{s.start ? `Today at ${s.start}` : 'Any time today'}</span><span>{EFFORT[s.intensity]}</span></div><h2>{w.title}</h2></div>
-    <Lineup w={w} pick={list} />
+const whyLine = (st: State, s: Session) => { if (s.focus === 'mobility') return ''; const why = (Array.isArray(st.answers.why) ? st.answers.why : []).map((x: string) => QMAP.why.opts!.find((o) => o.v === x)?.l).filter(Boolean); const w = String(st.answers.whyText || why[dow(s.date) % Math.max(1, why.length)] || ''); return w ? ` Remember why: ${w.charAt(0).toLowerCase() + w.slice(1)}${/[.!?]$/.test(w) ? '' : '.'}` : ''; };
+/** Colour family of a session. Same colour on Today, in quick workouts and in the player. */
+export const tone = (sport: string, focus: string) => (sport === 'hiit' ? 'cardio' : ['home', 'gym', 'mobility'].includes(sport) ? focus : 'sport');
+function Hero({ s, st, top, adapt: ad, list }: { s: Session; st: State; top: any; adapt: () => void; list: () => void }) {
+  const w = useMemo(() => buildWorkout(st, s), [s, st.rx, st.settings.quiet, st.pains, st.answers, st.best, st.tests]); const homey = s.sport === 'home' || s.sport === 'mobility'; const ref = useRef<HTMLElement>(null); const t = tone(s.sport, w.focus ?? s.focus);
+  useEffect(() => { const c = getComputedStyle(ref.current!).backgroundColor; const m = [...document.querySelectorAll('meta[name=theme-color]')]; const old = m.map((x) => x.getAttribute('content')); m.forEach((x) => x.setAttribute('content', c)); document.body.style.setProperty('--strip', c); return () => { m.forEach((x, i) => x.setAttribute('content', old[i]!)); document.body.style.removeProperty('--strip'); }; }, [t, st.settings.theme]);
+  const main = w.items.filter((i) => i.part === 'main'); const l = main.length ? main : w.items; const lead = l.find((i) => MOVE[i.id]?.anim) ?? l.find((i) => MOVE[i.id]); const n = l.length > 5 ? 4 : 5;
+  return <section class="hero stage" data-focus={t} ref={ref}>{top}
+    <div class="lead"><div><h2>{w.title}</h2><p>{[s.start ? `At ${s.start}` : 'Any time', EFFORT[s.intensity].toLowerCase()].join(', ')}</p></div>{lead && <span class="fig-w"><Media id={lead.id} /></span>}</div>
+    <button type="button" class="menu" aria-label="Details. See every exercise and how to do it" onClick={list}>{l.slice(0, n).map((i) => <span class="mi"><b>{amount(i)}</b><span>{i.name}{i.kg || i.side ? <small>{[i.kg && ` ${i.kg} kg`, i.side && ' each side'].filter(Boolean).join(',')}</small> : null}</span></span>)}{l.length > n && <span class="mi more"><span>and {l.length - n} more</span></span>}</button>
     {homey && <Seg label="Length" v={s.minutes} opts={[[10, '10 min'], [15, '15 min'], [20, '20 min']]} on={(m) => set((x) => adapt(x, s.id, { minutes: m }))} />}
-    <Btn kind="go" big wide icon="play" onClick={() => begin(get(), s)}>Start{homey ? '' : ` ${dur(s.minutes)}`}</Btn>
-    <div class="hb"><Btn icon="edit" onClick={ad}>Adapt</Btn><Btn icon="info" onClick={list}>Details</Btn></div><p>{coachLine(st, first)}{wt && first === 'start' ? ` Remember why: ${String(wt).charAt(0).toLowerCase() + String(wt).slice(1)}${/[.!?]$/.test(String(wt)) ? '' : '.'}` : ''}</p>
-    {(homey || s.sport === 'hiit') && <button type="button" role="switch" aria-checked={quiet} class="row" style={{ minHeight: '44px', padding: 0 }} onClick={() => set((x) => adapt(x, s.id, { mods: { quiet: !quiet } }))}><span class="row-t"><b>Quiet version</b><small>{quiet ? 'No jumping, no thuds' : 'Jumping allowed'}</small></span><span class={`sw ${quiet ? 'on' : ''}`} style={{ background: quiet ? '#ffc400' : '#8ea0ff' }} /></button>}
+    <div class="acts"><Btn kind="go" big icon="play" onClick={() => begin(get(), s)}>Start{homey ? '' : ` ${dur(s.minutes)}`}</Btn><Btn big class="on" icon="edit" onClick={ad}>Adapt</Btn></div>
   </section>;
 }
 function Adapt({ id, close }: { id: string; close: () => void }) {
@@ -58,7 +67,7 @@ function Adapt({ id, close }: { id: string; close: () => void }) {
     <Card class="list"><Toggle title="Less time" sub={homey ? '10 minutes, warm-up included' : 'A quarter shorter'} on={homey ? s.minutes === 10 : !!m.short} set={(v) => set((y) => adapt(y, id, { minutes: homey ? (v ? 10 : p.home.len) : v ? Math.round((s.minutes * 0.75) / 5) * 5 : Math.round(s.minutes / 0.75 / 5) * 5, mods: { short: v } }))} />
       <Toggle title="Tired" sub="Easier versions, longer rest" on={!!m.tired} set={(v) => mod({ tired: v })} />
       {s.sport === 'home' && p.home.bar && <Toggle title="No pull-up bar" sub="Travelling, or the bar is taken" on={!!m.noBar} set={(v) => mod({ noBar: v })} />}
-      {homey && <><Toggle title="Small space" sub="Everything on one mat" on={e.small} set={(v) => mod({ small: v })} /><Toggle title="Quiet" sub="No jumping" on={e.quiet} set={(v) => mod({ quiet: v })} /></>}</Card>
+      {homey && <><Toggle title="Small space" sub="Everything on one mat" on={e.small} set={(v) => mod({ small: v })} /><Toggle title="Quiet" sub="No jumping, no thuds" on={e.quiet} set={(v) => mod({ quiet: v })} /></>}{s.sport === 'home' && p.home.kit.length > 0 && <Toggle title="Bodyweight only" sub="Leave the extra equipment out" on={!!m.noKit} set={(v) => mod({ noKit: v })} />}</Card>
     {s.sport === 'home' && <div><h3 style={{ marginBottom: '8px' }}>Anything sore?</h3><div class="chips">{FOCI.map(([f, l]) => <Chip on={m.sore?.includes(f)} onClick={() => mod({ sore: m.sore?.includes(f) ? m.sore.filter((x) => x !== f) : [...(m.sore ?? []), f] })}>{l}</Chip>)}</div></div>}
     {w.notes.map((n) => <Note>{n}</Note>)}<div class="sec"><h2>{w.title}</h2><small>{Math.round(w.seconds / 60)} min</small></div><ItemList w={w} />
     <Btn kind="bad" icon="pain" onClick={() => { close(); go('pain'); }}>Something hurts</Btn></Sheet>;

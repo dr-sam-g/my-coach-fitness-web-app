@@ -21,6 +21,14 @@ Chosen without asking, as requested. Everything marked (setting) can be changed 
 - Without a roster, weekdays use your normal hours. The day after a night shift never does.
 - The exported calendar holds titles and times only. No reasons, because they could reveal shifts.
 
+## Level, equipment and big skills
+- Twelve benchmarks (pull-ups, push-ups, hangs, core, legs) set the exercises. Sets use about 70% of your best reps, or 60% of your best hold. Related moves are estimated, and the app says which number it used.
+- Goals for the next four weeks are a small step up. After four weeks the app asks for new numbers.
+- Changing your numbers resets home targets, also downwards. Personal bests and gym progress stay.
+- Home sessions use a pull-up bar and bodyweight until you add equipment yourself. "Ordered" changes nothing until you tap "Arrived". Weights stay inside the range you own, and bodyweight strength always stays in the session.
+- Up to three big skills. Each is a path of steps. The next step leads a matching session, and a step only counts as done from real sets, never from an estimate. Muscle-up moves need a fixed bar, never a door-frame bar.
+- Unknown gym lifts start light. When the load would be under the 20 kg bar, the coach picks dumbbells.
+
 ## Personal bests
 - Shown only when tested, estimated by you or logged. The coach's own starting guesses stay hidden.
 
@@ -32,7 +40,7 @@ Chosen without asking, as requested. Everything marked (setting) can be changed 
 ## Technology
 - Preact, TypeScript and Vite, with a hand-written service worker. Relative paths, so any repository name works.
 - 897 library exercises with photos (14 MB) load when viewed. All home moves are stored for offline use at once, and Settings can store the rest.
-- 53 original drawings. Moves without a drawing use the photos.
+- 71 original drawings. Moves without a drawing use the photos.
 - GPS works only while the screen is on. That is an iPhone rule for web apps.
 - **Supabase:** no project was created. The only organisation in the account is on a paid plan, where an extra project costs money, and existing projects were not touched. SETUP.md has the free route.
 - **Emergency number:** 144 (Switzerland), with a note for other countries.

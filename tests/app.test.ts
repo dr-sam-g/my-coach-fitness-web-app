@@ -40,7 +40,7 @@ describe('adapting today', () => {
   it('extra sessions are playable from start to end', () => { const st = go(); for (const f of ['pull', 'push', 'core', 'legs', 'full', 'mobility'] as const) for (const m of [10, 15, 20]) { const w = buildWorkout(st, extra('home', f, m, f)); expect(toSteps(w).length).toBeGreaterThan(5); expect(w.seconds).toBeLessThanOrEqual(m * 60 + 30); } });
 });
 describe('honest numbers', () => {
-  it('assumed levels are not shown as personal bests', () => { const st = go({ 'test.pushups': 14, 'test.pullups': 2 }); expect(Object.keys(st.best).length).toBeGreaterThan(2); expect(proven(st)).toEqual({ push_up: 14, pull_up: 2 }); });
+  it('assumed levels are not shown as personal bests', () => { const st = go({ 'test.pushups': 14, 'test.pullups': 2 }); expect(Object.keys(envOf(st).best).length).toBeGreaterThan(2); expect(proven(st)).toEqual({ push_up: 14, pull_up: 2 }); });
   it('advanced skills stay locked for a beginner', () => { const e = envOf(go({ history: 'none' })); for (const id of ['chest_bar', 'archer_pull', 'hs_neg', 'toes_bar', 'archer_push']) expect(unlocked(MOVE[id], e.best)).toBe(false); });
   it('illness pauses the streak without breaking it', () => { const st = go(); const act = (d: string) => ({ id: d, date: d, start: null, sport: 'home' as const, name: 'x', minutes: 10, rpe: 4, load: 40, upper: 20, lower: 20, source: 'manual' as const, countsFor: [] }); at('2027-01-10'); const n = { ...st, activities: ['2027-01-04', '2027-01-05', '2027-01-09'].map(act), pause: [{ from: '2027-01-06', to: '2027-01-08', why: 'ill' as const }] }; expect(streak(n).now).toBe(3); expect(streak({ ...n, pause: [] }).now).toBe(1); });
 });

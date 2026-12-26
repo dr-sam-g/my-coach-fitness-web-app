@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Area, ExerciseLog, State } from '../core/types';
-import { buildWorkout, envOf, swaps, target, toSteps, type Item } from '../core/workout';
+import { buildWorkout, envOf, swaps, prescribe, toSteps, type Item } from '../core/workout';
 import { MOVE } from '../data/moves';
 import { G } from '../data/gym';
 import { split } from '../core/load';
@@ -12,6 +12,7 @@ import { profile } from '../core/profile';
 import { coachLine, streak, badges } from '../core/stats';
 import { exName, loadDb } from '../core/exdb';
 import { monday, nowMs, today, zurich } from '../core/dates';
+import { tone } from './today';
 import { Btn, Card, Chip, Icon, IconBtn, Media, Note, Row, Seg, Sheet, Stepper, Top, mmss } from './kit';
 import { get, go, set, toast, useStore } from './store';
 import { getLive, putLive, type Live } from './live';
@@ -63,11 +64,11 @@ export function Player() {
   const lastItem = resting && !s.side ? (s.set > 1 && w.mode === 'strength' ? s.item : l.steps[l.i - 1]?.item) : undefined; const lastLog = lastItem !== undefined ? l.logs[lastItem]?.at(-1) : undefined; const fix = (d: number) => { const a = l.logs[lastItem!].slice(); const o = a[a.length - 1]; a[a.length - 1] = { ...o, reps: Math.max(0, (o.reps ?? 0) + d) }; put({ ...l, logs: { ...l.logs, [lastItem!]: a } }); };
   const mid = w.mode === 'steps' ? `Step ${s.item + 1} of ${w.items.length}` : w.mode === 'circuit' && it.part === 'main' ? `Round ${s.set} of ${s.sets}` : s.sets > 1 ? `Set ${s.set} of ${s.sets}` : { warm: 'Warm-up', main: 'Main part', cool: 'Cooldown' }[it.part];
   const pic = it.id === 'step' || it.id === 'gymwarm' ? null : <Media id={it.id} />;
-  return <div class={`pl ${resting ? 'rest' : ''}`}>{head(mid)}<div class="pl-p" aria-hidden="true">{w.items.map((_, i) => <i class={i < s.item && w.mode !== 'circuit' ? 'd' : i === s.item ? 'c' : ''} />)}</div>
+  return <div class={`pl ${resting ? 'rest' : ''}`} data-focus={tone(w.sport, w.focus)}>{head(mid)}<div class="pl-p" aria-hidden="true">{w.items.map((_, i) => <i class={i < s.item && w.mode !== 'circuit' ? 'd' : i === s.item ? 'c' : ''} />)}</div>
     {pic ? <button type="button" class="pl-pic" aria-label={`How to do ${it.name}`} onClick={() => setSheet('info')}>{pic}{s.secs !== undefined && <i class="pl-fill" style={{ transform: `scaleX(${Math.min(1, Math.max(0, left / s.secs))})` }} />}</button> : <div class="pl-pic"><div style={{ padding: '18px', textAlign: 'center', fontSize: '22px', fontWeight: 700, lineHeight: 1.3 }}>{it.note}</div></div>}
     <div class="pl-n">{s.sets > 1 && <span class="pips" aria-hidden="true">{Array.from({ length: s.sets }, (_, i) => <i class={i + 1 < s.set || (resting && i + 1 < s.set) ? 'd' : i + 1 === s.set ? 'c' : ''} />)}</span>}<p>{resting ? (s.side ? 'Switch sides' : s.k === 'rest' ? 'Rest. Next up' : 'Get ready') : s.side ? `${s.side} side` : it.kg !== undefined || it.note ? (pic ? it.note ?? '' : '') : m ? m.cues[(s.set - 1) % m.cues.length] : ''}</p><h1>{it.name}</h1>{resting && <p>{s.side ? `${s.side} side, ` : ''}{goal}{it.kg ? `, ${adj.kg ?? it.kg} kg` : ''}</p>}</div>
     {s.secs !== undefined ? <div class="pl-t" role="timer">{mmss(left)}</div> : <div class="pl-reps"><button type="button" aria-label="One rep less" onClick={() => setAdj({ reps: Math.max(0, (adj.reps ?? s.reps!) - 1) })}><Icon n="minus" /></button><div class="pl-t">{adj.reps ?? s.reps}<small>reps</small></div><button type="button" aria-label="One rep more" onClick={() => setAdj({ reps: (adj.reps ?? s.reps!) + 1 })}><Icon n="plus" /></button></div>}
-    {!resting && w.sport === 'gym' && it.part === 'main' && s.reps !== undefined && <Stepper label="Load" unit="kg" step={2.5} max={500} v={adj.kg ?? it.kg ?? 0} set={(kg) => setAdj({ kg })} />}
+    {!resting && (w.sport === 'gym' || it.kg !== undefined) && it.part === 'main' && s.reps !== undefined && <Stepper label="Load" unit={w.sport === 'gym' ? 'kg' : 'kg per weight'} step={it.step ?? 2.5} max={500} v={adj.kg ?? it.kg ?? 0} set={(kg) => setAdj({ kg })} />}
     {lastLog?.reps !== undefined && s.k === 'rest' && <div class="inl sb" style={{ padding: '0 4px' }}><b>Last set: {lastLog.reps} reps</b><span class="inl"><IconBtn n="minus" label="Last set one less" onClick={() => fix(-1)} /><IconBtn n="plus" label="Last set one more" onClick={() => fix(1)} /></span></div>}
     {!resting && <div class="pl-next">{next && MOVE[w.items[next.item].id] && <span class="p" aria-hidden="true"><Media id={w.items[next.item].id} still /></span>}<span>{nextText}</span></div>}
     <div class="pl-c"><IconBtn n="prev" label="Back one step" disabled={l.i === 0} onClick={prev} />{l.pausedAt ? <Btn kind="go" big icon="play" onClick={() => { unlock(); resume(); }}>Continue</Btn> : resting ? <Btn kind="go" big icon="play" onClick={() => { unlock(); finish('done'); }}>{s.k === 'rest' ? 'Skip rest' : 'Go'}</Btn> : <Btn kind={s.secs === undefined ? 'go' : 'main'} big icon="check" onClick={() => { unlock(); finish('done'); }}>{s.secs === undefined ? 'Set done' : 'Done early'}</Btn>}{l.pausedAt ? <IconBtn n="next" label="Skip this" onClick={skip} /> : <IconBtn n="pause" label="Pause" onClick={() => put({ ...l, pausedAt: nowMs() })} />}</div>
@@ -84,7 +85,7 @@ function ListPlayer({ l, put, head, stop, endSheet, pain, painSheet }: { l: Live
 /** Replaces one exercise from the current set on and keeps what was already done. */
 export function swapItem(l: Live, item: number, id: string, st: State): Live {
   const old = l.w.items[item]; const m = MOVE[id]; const slot = Object.values(G).find((g) => g.id === id || g.alt.includes(id)); const cur = l.steps[l.i]; const timed = old.secs !== undefined && l.w.mode === 'circuit';
-  const n: Item = m ? { ...old, id, name: m.name, reps: undefined, secs: undefined, ...(timed ? { secs: old.secs } : old.part === 'main' ? target(st, m, envOf(st, l.mods)) : { secs: m.unit === 'secs' ? m.lo : 30 }), side: timed ? false : m.side, tempo: m.unit === 'secs' ? 1 : m.tempo, fam: m.fam, kg: undefined, note: undefined } : { ...old, id, name: exName(id), kg: st.rx[id]?.kg, reps: st.rx[id]?.reps ?? slot?.lo ?? old.reps, note: st.rx[id]?.kg ? undefined : 'Pick a load you could lift 3 more times.' };
+  const n: Item = m ? { ...old, id, name: m.name, reps: undefined, secs: undefined, kg: undefined, why: undefined, step: undefined, note: undefined, ...(timed ? { secs: old.secs } : old.part === 'main' ? prescribe(st, m, envOf(st, l.mods)) : { secs: m.unit === 'secs' ? m.lo : 30 }), side: timed ? false : m.side, tempo: m.unit === 'secs' ? 1 : m.tempo, fam: m.fam } : { ...old, id, name: exName(id), kg: st.rx[id]?.kg, reps: st.rx[id]?.reps ?? slot?.lo ?? old.reps, note: st.rx[id]?.kg ? undefined : 'Pick a load you could lift 3 more times.' };
   const w = { ...l.w, items: l.w.items.map((x, i) => (i === item ? n : x)) }; const steps = toSteps(w); let i = steps.findIndex((s) => s.item === item && s.set === cur.set); if (i < 0) i = l.i; const logs = { ...l.logs }; const had = logs[item]; delete logs[item]; const adj = { ...l.adj }; delete adj[item];
   return { ...l, w, steps, i, logs, adj, old: had?.length ? [...l.old, { id: old.id, sets: had }] : l.old, stepAt: nowMs(), idle: l.idle + (l.pausedAt ? nowMs() - l.pausedAt : 0), pausedAt: null };
 }

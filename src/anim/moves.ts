@@ -69,6 +69,25 @@ export const ANIMS: Anim[] = [
   rep('calf_raise', 'Calf raise', stand, { ...stand, hip: [119, 134], fl: [121, 219], fr: [118, 219.5], tl: -52, tr: -52 }, { vb: MIDV, dur: 2.6, down: 0.3, pause: 0.2 }),
   rep('bridge', 'Glute bridge', { hip: [110, 224], torso: 180, fl: [158, G - 1], fr: [155, G], al: [-3, 0], ar: [-5, -2] }, { hip: [111, 198], torso: 206, fl: [158, G - 1], fr: [155, G], al: [-10, 2], ar: [-12, 0], head: -14 }, { down: 0.35, pause: 0.2 }),
   rep('sl_bridge', 'Single-leg bridge', { hip: [110, 224], torso: 180, ll: [30, 30], tl: 80, fr: [155, G], al: [-3, 0], ar: [-5, -2] }, { hip: [111, 198], torso: 206, ll: [32, 32], tl: 80, fr: [155, G], al: [-10, 2], ar: [-12, 0], head: -14 }, { down: 0.35, pause: 0.2 }),
+  // --- big skills
+  ...((): Anim[] => {
+    const fl = (ll: P, lr: P, y = 96, x: Partial<Pose> = {}): Pose => ({ hip: [122, y], torso: 180, hl: [92, BY], hr: [90, BY], bhl: 1, bhr: 1, ll, lr, tl: 40, tr: 40, ...x }); const lev = (id: string, name: string, a: P, b: P, x: Partial<Pose> = {}) => hold(id, name, fl(a, b, 96, x), fl(a, b, 95.4, x), { bar: [90, BY], floor: false, vb: TALL });
+    const up = (y: number, x: Partial<Pose> = {}): Pose => ({ hip: [106, y], torso: -89, hl: [112, 229], hr: [107, 230], fl: [101, y - 85.6], fr: [99, y - 85.6], bfl: 1, bfr: 1, tl: 150, tr: 150, bhl: 1, bhr: 1, ...x });
+    const l = (ll: P, lr: P, y = 219): Pose => ({ hip: [84, y], torso: 90, dep: -8, hl: [90, 229], hr: [87, 230], bhl: -1, bhr: -1, ll, lr, tl: 40, tr: 40 });
+    const pl = (ll: P, lr: P, y = 178): Pose => ({ hip: [96, y], torso: -3, hl: [129, 229], hr: [126, 230], bhl: -1, bhr: -1, ll, lr, tl: 190, tr: 190, head: 8 });
+    return [
+      lev('tuck_fl', 'Tuck front lever', [122, 8], [118, 4], { curve: -3 }), lev('adv_fl', 'Open tuck front lever', [92, 2], [88, -2]), lev('one_fl', 'One-leg front lever', [120, 6], [0, 0]), lev('front_lever', 'Front lever', [1, 1], [0, 0]),
+      rep('oap', 'One-arm push-up', { ...flat(34, 223, 178, { hr: [160, G], bhr: -1 }), al: [196, 168] }, { ...flat(34, 223, 215, { hr: [160, G], bhr: -1 }), al: [196, 168] }, { dur: 4 }),
+      rep('oac', 'One-arm chin-up', sh(118, 100, 88, { hl: undefined, al: [-84, -78] }), sh(107, 60, 82, { hl: undefined, al: [-88, -60], ll: [-82, -96], lr: [-80, -94] }), { bar: [120, BY], floor: false, vb: TALL, down: 0.34, dur: 4 }),
+      rep('toes_bar', 'Toes to bar', sh(118, 99, 88), sh(101, 94, 40, { curve: -6, ll: [62, 74], lr: [58, 70], tl: 130, tr: 130 }), { bar: [120, BY], floor: false, vb: TALL, down: 0.35, dur: 4 }),
+      { id: 'muscle_up', name: 'Muscle-up', view: 'side', dur: 5, bar: [120, 124], floor: false, vb: [-36, 26, 312, 298], keys: (() => { const h = (sx: number, sy: number, t: number, bend: number, x: Partial<Pose> = {}): Pose => { const r = (t * Math.PI) / 180; return { hip: [sx - Math.cos(r) * L.torso, sy + Math.sin(r) * L.torso], torso: t, hl: [122, 124], hr: [120, 124], bhl: bend, bhr: bend, ll: [-84, -92], lr: [-82, -90], tl: -60, tr: -60, ...x }; }; const a = h(116, 178, 88, -1), b = h(98, 132, 70, -1, { head: 8, ll: [-66, -80], lr: [-64, -78] }), c = h(126, 104, 52, -1, { ll: [-100, -104], lr: [-98, -102] }), d = h(123, 71, 84, -1, { ll: [-94, -94], lr: [-92, -92] }); return [[0, a], [0.08, a], [0.3, b], [0.44, c], [0.6, d], [0.74, d], [0.88, b], [1, a]]; })() },
+      rep('hspu', 'Wall handstand push-up', up(124.6), up(146), { wall: 84, vb: TALL }), hold('hs_free', 'Free handstand', { ...up(124.6), torso: -90, fl: [108, 39], fr: [106, 39] }, { ...up(124.8), torso: -89, fl: [106, 39.4], fr: [104, 39.4] }, { vb: TALL }),
+      { id: 'hs_tap', name: 'Wall handstand shoulder tap', view: 'side', dur: 4, wall: 84, vb: TALL, keys: [[0, up(124.6)], [0.18, up(124.6, { hl: [116, 184] })], [0.3, up(124.6, { hl: [116, 184] })], [0.5, up(124.6)], [0.68, up(124.6, { hr: [118, 186] })], [0.8, up(124.6, { hr: [118, 186] })], [1, up(124.6)]] },
+      hold('tuck_l', 'Tucked floor lift', l([62, -58], [58, -62]), l([63, -57], [59, -61], 218.4)), hold('one_l', 'One-leg L-sit', l([62, -58], [2, 2]), l([63, -57], [3, 3], 218.4)), hold('l_sit', 'L-sit', l([4, 4], [2, 2]), l([5, 5], [3, 3], 218.4)),
+      hold('planche_lean', 'Planche lean', flat(46, 223, 180, arms(166, G, 3)), flat(50, 223, 184, arms(155, G, 3))), hold('tuck_planche', 'Tuck planche', pl([-34, 194], [-38, 190]), pl([-34, 194], [-38, 190], 177.4)), hold('adv_planche', 'Open tuck planche', pl([-66, 182], [-70, 178]), pl([-66, 182], [-70, 178], 177.4)),
+      rep('pistol', 'Pistol squat', { ...stand, fl: undefined, ll: [-62, -58], tl: 20, al: [-30, -20], ar: [-34, -24] }, { hip: [94, 194], torso: 58, fr: [116, G], ll: [6, 2], tl: 60, tr: 0, al: [6, 4], ar: [2, 0], head: 8 }, { vb: MIDV, dur: 4 }),
+    ];
+  })(),
   // --- warm-up and mobility
   { id: 'arm_circle', name: 'Arm circles', view: 'side', dur: 2.6, vb: TALL, keys: [0, 0.25, 0.5, 0.75, 1].map((t) => [t, { ...stand, al: [-90 + t * 360, -90 + t * 360], ar: [-90 + t * 360, -90 + t * 360] }]) },
   hold('cat_cow', 'Cat-cow', { ...kneel, curve: -13, head: -38 }, { ...kneel, curve: 8, head: 26, torso: 10 }),

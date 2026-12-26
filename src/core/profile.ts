@@ -1,5 +1,7 @@
 import type { ActivePlan, Answers, Area, ISODate, PlanKind, State } from './types';
 import { TEMPLATE } from '../data/templates';
+import { GEAR, GEARS, type Kit } from '../data/gear';
+import { GOAL, MAX_GOALS } from '../data/goals';
 import { toMin, validDate, addDays, diffDays } from './dates';
 
 const arr = (v: any): string[] => (Array.isArray(v) ? v.map(String) : []);
@@ -25,14 +27,14 @@ export function profile(a: Answers) {
     prefer: String(a.when ?? 'before'), earliest: toMin(String(a.earliest ?? '05:30')), days, workdayMax: num(a.workdayMax, 45), offMax: num(a.offMax, 120),
     otherDays: no(arr(a.other)).length ? arr(a.otherDays).map(Number) : [], other: no(arr(a.other)), style: String(a.style ?? 'calm'),
     plans, rank,
-    home: { bar: a['home.kit'] !== 'none', focus: focus.length ? focus : ['upper'], len: num(a['home.len'], 15), days: num(a['home.days'], 7), room: a['home.space'] === 'room', wall: a['home.wall'] !== 'no', quiet: a['home.quiet'] !== 'no', skills: arr(a['home.skills']), like: arr(a['home.like']), hate: no(arr(a['home.hate'])) },
+    home: { bar: a['home.kit'] !== 'none', focus: focus.length ? focus : ['upper'], len: num(a['home.len'], 15), days: num(a['home.days'], 7), room: a['home.space'] === 'room', wall: a['home.wall'] !== 'no', quiet: a['home.quiet'] !== 'no', skills: arr(a['home.skills']), fixed: a['home.bartype'] === 'fixed', kit: no(arr(a['home.extra'])).filter((k) => k in GEARS && !arr(a['home.soon']).includes(k)) as Kit[], range: Object.fromEntries(GEAR.filter((g) => g.max).map((g) => { const min = num(a[`home.${g.id}min`], g.min), step = Math.max(0.5, num(a[`home.${g.id}step`], g.step)); return [g.id, { min, max: Math.max(min, num(a[`home.${g.id}max`], g.max)), step }]; })) as Record<string, { min: number; max: number; step: number }>, goals: arr(a['home.skills']).filter((x) => GOAL[x]).slice(0, MAX_GOALS), like: arr(a['home.like']), hate: no(arr(a['home.hate'])) },
     tri: { dist: String(a['tri.dist'] ?? 'sprint') as 'sprint' | 'olympic' | 'half' | 'full', date: validDate(a['tri.date']) ? a['tri.date'] as ISODate : null, swim: String(a['tri.swim'] ?? 'some'), pool: num(a['tri.pool'], 2), bike: String(a['tri.bike'] ?? 'some'), kit: String(a['tri.kit'] ?? 'any'), traffic: a['tri.traffic'] !== 'no', run: String(a['tri.run'] ?? 'some'), hours: num(a['tri.hours'], 5) },
     gym: { access: String(a['gym.access'] ?? 'full'), exp: String(a['gym.exp'] ?? 'new'), days: num(a['gym.days'], 2), goal: String(a['gym.goal'] ?? 'strength'), split: String(a['gym.split'] ?? 'coach'), len: num(a['gym.len'], 50), lifts: Object.fromEntries(['bench', 'squat', 'deadlift', 'press', 'row'].map((k) => [k, a['gym.' + k] ? num(a['gym.' + k], 0) : 0])) as Record<string, number> },
     run: { dist: String(a['run.dist'] ?? '5k') as '5k' | '10k' | '21k', date: validDate(a['run.date']) ? a['run.date'] as ISODate : null, lvl: String(a['run.lvl'] ?? 'some'), days: num(a['run.days'], 3) },
     hiit: { days: num(a['hiit.days'], 1), low: a['hiit.impact'] === 'no' },
     mobility: { area: arr(a['mobility.area']), days: num(a['mobility.days'], 3) },
     mixed: { run: String(a['mixed.run'] ?? 'some'), days: num(a['mixed.days'], 4) },
-    test: { pushups: a['test.pushups'], pullups: a['test.pullups'], negative: a['test.negative'], row: a['test.row'], hang: a['test.hang'], plank: a['test.plank'] } as Record<string, number | undefined>,
+    test: Object.fromEntries(['pushups', 'pullups', 'chinups', 'negative', 'row', 'hang', 'plank', 'kneepush', 'pike', 'kneeraise', 'hollow', 'split', 'squat'].map((k) => [k, a['test.' + k]])) as Record<string, number | undefined>,
   };
 }
 export type Profile = ReturnType<typeof profile>;
@@ -41,7 +43,7 @@ export function pickTemplate(kind: PlanKind, p: Profile): string {
   const pu = p.test.pullups;
   switch (kind) {
     case 'home': {
-      const f = p.home.focus, sk = p.home.skills;
+      const f = p.home.focus, sk = p.home.skills.flatMap((x) => (GOAL[x] ? [x, { push: 'archer_push', pull: 'chest_bar', core: 'hang_leg' }[GOAL[x].focus as string] ?? x] : [x]));
       if (p.home.bar && (sk.includes('pull_up') || f.includes('pull')) && !((pu ?? 0) > 2)) return 'zero-to-chin';
       if (p.home.bar && (f.includes('pull') || sk.includes('chest_bar')) && (pu ?? 0) > 2) return 'bar-regular';
       if (f.includes('push') || sk.includes('hs_hold') || sk.includes('archer_push')) return 'press-theory';

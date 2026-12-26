@@ -4,7 +4,7 @@ import { buildWorkout, type Workout } from '../core/workout';
 import { moveSession, setLock, skipSession, undoLast, adapt } from '../core/engine';
 import { TEMPLATE } from '../data/templates';
 import { addDays, nice, relDay, today, DAYS, dow } from '../core/dates';
-import { Btn, Chip, EFFORT, Field, Icon, Note, Media, Row, Sheet, SportIcon, dur, mmss } from './kit';
+import { Btn, Card, Chip, EFFORT, Field, Icon, Note, Media, Row, Sheet, SportIcon, dur, mmss } from './kit';
 import { Works } from './body';
 import { fromWorkout } from '../core/muscles';
 import { MOVE } from '../data/moves';
@@ -19,11 +19,11 @@ export const amount = (i: Workout['items'][number]) => `${i.sets > 1 ? i.sets + 
 /** The whole workout at a glance: one tile per exercise, the first one moving. */
 export function Lineup({ w, pick }: { w: Workout; pick?: () => void }) {
   const main = w.items.filter((i) => i.part === 'main'); const l = main.length ? main : w.items;
-  return <div class="lineup" role="group" aria-label="Exercises today">{l.map((i, n) => { const b = <>{MOVE[i.id] ? <span class="p"><Media id={i.id} still={n > 0} /></span> : <span class="p t">{i.secs ? `${Math.round(i.secs / 60) || 1}′` : amount(i)}</span>}<b>{i.name}</b><small>{w.mode === 'circuit' ? `${w.rounds} rounds` : amount(i)}</small></>; return pick ? <button type="button" class="lt" aria-label={`${i.name}, ${amount(i)}. See all exercises`} onClick={pick}>{b}</button> : <div class="lt">{b}</div>; })}</div>;
+  return <div class="lineup" role="group" aria-label="Exercises today">{l.map((i, n) => { const b = <>{MOVE[i.id] ? <span class="p"><Media id={i.id} still={n > 0} /></span> : <span class="p t">{i.secs ? `${Math.round(i.secs / 60) || 1}′` : amount(i)}</span>}<b>{i.name}</b><small>{w.mode === 'circuit' ? `${w.rounds} rounds` : amount(i)}{i.kg ? `, ${i.kg} kg` : ''}</small></>; return pick ? <button type="button" class="lt" aria-label={`${i.name}, ${amount(i)}. See all exercises`} onClick={pick}>{b}</button> : <div class="lt">{b}</div>; })}</div>;
 }
 export function ItemList({ w, pick }: { w: Workout; pick?: (id: string) => void }) {
   const part = { warm: 'Warm-up', main: w.mode === 'circuit' ? `${w.rounds} rounds` : 'Main part', cool: 'Cooldown' };
-  return <>{(['warm', 'main', 'cool'] as const).map((p) => { const l = w.items.filter((i) => i.part === p); return l.length ? <div><h3 style={{ margin: '4px 2px 6px' }}>{part[p]}</h3><div class="card list">{l.map((i) => <Row title={i.name} sub={i.note} onClick={pick && i.id !== 'step' && i.id !== 'gymwarm' ? () => pick(i.id) : undefined} right={i.reps !== undefined || i.secs ? <span class="row-r">{i.sets > 1 ? i.sets + ' × ' : ''}{i.reps !== undefined ? i.reps : i.secs! >= 90 ? mmss(i.secs!) : i.secs + ' s'}{i.kg ? `, ${i.kg} kg` : ''}{i.side ? ' each side' : ''}</span> : <span />} />)}</div></div> : null; })}</>;
+  return <>{(['warm', 'main', 'cool'] as const).map((p) => { const l = w.items.filter((i) => i.part === p); return l.length ? <div><h3 style={{ margin: '4px 2px 6px' }}>{part[p]}</h3><div class="card list">{l.map((i) => <Row title={i.name} sub={i.part === 'main' ? i.why && i.note ? `${i.why}. ${i.note}` : i.why ?? i.note : i.note} onClick={pick && i.id !== 'step' && i.id !== 'gymwarm' ? () => pick(i.id) : undefined} right={i.reps !== undefined || i.secs ? <span class="row-r">{i.sets > 1 ? i.sets + ' × ' : ''}{i.reps !== undefined ? i.reps : i.secs! >= 90 ? mmss(i.secs!) : i.secs + ' s'}{i.kg ? `, ${i.kg} kg` : ''}{i.side ? ' each side' : ''}</span> : <span />} />)}</div></div> : null; })}</>;
 }
 export function SessionSheet({ id, close }: { id: string; close: () => void }) {
   const st = useStore(); const s = st.sessions.find((x) => x.id === id); const [mode, setMode] = useState<'view' | 'move'>('view'); const [date, setDate] = useState(s?.date ?? today()); const [time, setTime] = useState(s?.start ?? '');
@@ -36,7 +36,7 @@ export function SessionSheet({ id, close }: { id: string; close: () => void }) {
     {open && <div class="two"><Btn icon="move" onClick={() => setMode('move')}>Move</Btn><Btn icon={s.locked ? 'unlock' : 'lock'} onClick={() => { set((x) => setLock(x, s.id, !s.locked)); toast(s.locked ? 'Unlocked. Your coach may move it.' : 'Locked. It stays exactly here.'); }}>{s.locked ? 'Unlock' : 'Lock'}</Btn>
       <Btn icon="clock" disabled={s.minutes <= 10} onClick={() => { set((x) => adapt(x, s.id, { minutes: s.minutes <= 20 ? Math.max(10, s.minutes - 5) : Math.max(15, Math.round((s.minutes * 0.75) / 5) * 5) })); }}>Shorter</Btn><Btn icon="heart" disabled={s.intensity === 'easy' && !s.mods?.tired} onClick={() => set((x) => adapt(x, s.id, { mods: { tired: !s.mods?.tired } }))}>{s.mods?.tired ? 'Normal' : 'Easier'}</Btn>
       <Btn icon="next" onClick={() => { set((x) => skipSession(x, s.id)); close(); toast('Skipped. It is not added back later.', { label: 'Undo', run: undo }); }}>Skip</Btn><Btn icon="check" onClick={() => { close(); go(`log/${s.id}`); }}>Log as done</Btn></div>}
-    {w.notes.map((n) => <Note>{n}</Note>)}<Works load={fromWorkout(w)} /><ItemList w={w} pick={(x) => { close(); go(`exercise/${x}`); }} />
+    {w.notes.map((n) => <Note>{n}</Note>)}<Works load={fromWorkout(w)} /><ItemList w={w} pick={(x) => { close(); go(`exercise/${x}`); }} />{['home', 'gym', 'hiit'].includes(s.sport) && <Card class="list"><Row icon="edit" title="Too easy or too hard?" sub="Correct your numbers and every session refits" onClick={() => { close(); go('level'); }} /></Card>}
   </Sheet>;
 }
 export const dayText = (st: State, d: string) => { const s = st.sessions.filter((x) => x.date === d && x.status !== 'skipped'); return `${nice(d)}, ${s.length ? s.map((x) => x.title).join(', ') : 'nothing planned'}`; };

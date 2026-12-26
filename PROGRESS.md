@@ -8,12 +8,13 @@
 | Home, triathlon, gym, running, intervals, mobility: 20 plan templates | done |
 | Planner: shared load, shifts, overtime, recovery, missed sessions, conflicts, move, lock, undo | done |
 | Shifts: tap, copy week, paste, .ics import. Schedule export | done |
-| Exercises: 74 coached home moves, 53 drawings, 897 in the library | done |
+| Exercises: 117 coached home moves, 71 drawings, 897 in the library | done |
 | Player with timer, sound, voice, swap, pain, recovery after closing | done |
 | Tracking: FIT, TCX, GPX, manual, GPS, bests, badges, skills, charts, food | done |
 | Copy for Claude, Import plan | done |
 | Reminders: app side, sender and database tested locally | done, needs the user's own free Supabase project (SETUP.md) |
 | Design pass: line-up on Today, body map, player, finish screen, Train tiles | done |
+| Level numbers, equipment, big skill goals, second design pass | done |
 | Offline, backup, light and dark | done |
 | Deployment | done, every push to `main` publishes |
 

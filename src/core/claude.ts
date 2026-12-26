@@ -2,6 +2,7 @@ import type { ExerciseSpec, Focus, ISODate, Intensity, Session, Sport, State } f
 import { MOVE, MOVES } from '../data/moves';
 import { G } from '../data/gym';
 import { visible, showAnswer, SECTION } from '../data/questions';
+import { GEARS } from '../data/gear';
 import { TEMPLATE } from '../data/templates';
 import { addDays, monday, nice, today, validDate, diffDays, toMin, toTime } from './dates';
 import { buildSchedule, checkRules, weekBudget, dayCtx } from './planner';
@@ -23,7 +24,7 @@ export function summaryForClaude(st: State, o: ShareOpts): string {
   L.push('- Last 14 days:'); for (const a of st.activities.filter((x) => diffDays(now, x.date) <= 14)) L.push(`  - ${a.date}: ${a.sport}, ${a.minutes} min, effort ${a.rpe}/10${a.km ? `, ${a.km} km` : ''}`);
   if (o.health && st.pains.length) L.push(`- Sore areas to avoid: ${st.pains.map((x) => x.area).join(', ')}`);
   const b = weekBudget(st, p, monday(now), now); const e = envOf(st); const ok = MOVES.filter((m) => !['warm'].includes(m.fam) && allowed(m, { ...e, small: false })).map((m) => m.id);
-  L.push('', '## Rules the app will check', `- Weekly load (minutes × effort: easy 3, moderate 4.5, hard 6.5) must stay under ${b.total}`, '- No hard pulling on two days in a row, home and gym counted together', '- At most one hard session a day, at least one easy day a week', '- No heavy legs the day before a key run or ride', '- Home sessions use only bodyweight and a pull-up bar', `- Exercise ids allowed at home: ${ok.join(', ')}`);
+  L.push('', '## Rules the app will check', `- Weekly load (minutes × effort: easy 3, moderate 4.5, hard 6.5) must stay under ${b.total}`, '- No hard pulling on two days in a row, home and gym counted together', '- At most one hard session a day, at least one easy day a week', '- No heavy legs the day before a key run or ride', `- Home sessions use only bodyweight${p.home.bar ? ', a pull-up bar' : ''}${p.home.kit.map((k) => ', ' + GEARS[k].name.toLowerCase()).join('')}`, `- Exercise ids allowed at home: ${ok.join(', ')}`);
   if (st.plans.some((x) => x.kind === 'gym')) L.push(`- Exercise ids for gym: ${Object.values(G).map((x) => x.id).join(', ')}`);
   L.push('', '## Reply format', '```json', JSON.stringify({ mycoach: 1, note: 'one sentence on what changed', sessions: [{ date: addDays(now, 1), start: '06:30', sport: 'home', focus: 'core', title: 'Core and control', minutes: 15, intensity: 'moderate', why: 'one sentence', exercises: [{ id: ok.includes('hollow') ? 'hollow' : 'tuck_hollow', sets: 3, seconds: 20, rest: 45 }, { id: 'dead_bug', sets: 3, reps: 6, rest: 45 }] }, { date: addDays(now, 2), sport: 'run', focus: 'cardio', title: 'Easy run', minutes: 30, intensity: 'easy', why: 'one sentence' }] }, null, 1), '```', 'sport: home, gym, swim, bike, run, brick, mobility or hiit. focus: pull, push, core, legs, mobility, full, upper, lower or cardio. intensity: easy, moderate or hard. Exercises are optional.');
   return L.join('\n');
@@ -47,7 +48,7 @@ export function checkImport(st: State, text: string): ImportResult {
     const mins = Math.round(Number(x.minutes)); if (!(mins >= 5 && mins <= 360)) { no('The length is not realistic.'); continue; } if (x.sport === 'home' && mins > 30) { no('Home sessions stay at 30 minutes or less.'); continue; }
     const sport = x.sport as Sport; const focus: Focus = FO.includes(x.focus) ? x.focus : ['home', 'gym'].includes(sport) ? 'full' : sport === 'mobility' ? 'mobility' : 'cardio'; let bad = ''; const ex: ExerciseSpec[] = [];
     if (['home', 'mobility', 'hiit', 'gym'].includes(sport)) for (const y of Array.isArray(x.exercises) ? x.exercises.slice(0, 14) : []) {
-      const id = str(y?.id, 80), m = MOVE[id]; if (sport !== 'gym' && !m) { bad = `“${id || 'unnamed'}” is not a bodyweight or pull-up bar move in this app.`; break; } if (!m && !getEx(id) && !Object.values(G).some((g) => g.id === id)) { bad = `Unknown exercise “${id}”.`; break; }
+      const id = str(y?.id, 80), m = MOVE[id]; if (sport !== 'gym' && !m) { bad = `“${id || 'unnamed'}” is not a home move in this app.`; break; } if (!m && !getEx(id) && !Object.values(G).some((g) => g.id === id)) { bad = `Unknown exercise “${id}”.`; break; }
       if (m) { if (!unlocked(m, e.best)) { bad = `${m.name} is not unlocked yet.`; break; } if (!allowed({ ...m, wide: false }, { ...e, quiet: false })) { bad = `${m.name} does not suit your equipment, dislikes or sore areas.`; break; } }
       const sets = Math.round(Number(y.sets)), reps = y.reps === undefined ? undefined : Math.round(Number(y.reps)), secs = y.seconds === undefined && y.secs === undefined ? undefined : Math.round(Number(y.seconds ?? y.secs)); if (!(sets >= 1 && sets <= 8) || (reps === undefined && secs === undefined) || (reps !== undefined && !(reps >= 1 && reps <= 40)) || (secs !== undefined && !(secs >= 5 && secs <= 180))) { bad = 'Sets, reps or seconds are out of a safe range.'; break; }
       const shown = st.best[id] ?? 0; const cap = m && shown > 0 ? Math.ceil(shown * 1.1) : m ? m.hi : 0; if (m && (reps ?? secs)! > Math.max(cap, m.lo)) { bad = `${m.name}: ${reps ?? secs} is a big jump from what you have shown.`; break; }

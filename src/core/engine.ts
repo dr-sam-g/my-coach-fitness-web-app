@@ -1,3 +1,6 @@
+import { G } from '../data/gym';
+import { MOVE } from '../data/moves';
+import { BENCH, LIFTS } from './level';
 import type { ActivePlan, Activity, Answers, ISODate, Mods, Session, State } from './types';
 import { withLoad } from './load';
 import { buildSchedule, diffSchedules, noteFor, checkRules, WEEKS } from './planner';
@@ -13,7 +16,7 @@ export const DEFAULT_SHIFTS = [
   { id: 'off', name: 'Off', kind: 'off' as const, start: '00:00', end: '00:00', codes: ['o', 'off', 'frei', 'x', '-', 'free', 'holiday', 'ferien'] },
 ];
 /** Raise this when the planning rules change, so saved calendars are rebuilt once. */
-export const RULES = 2;
+export const RULES = 3;
 export const freshState = (): State => ({
   rules: RULES,
   v: 1, answers: withPrefill({}), interviewPos: null, interviewDone: false, approved: false, approvedAt: null, plans: [], sessions: [], changes: [], undo: [],
@@ -38,17 +41,23 @@ export function approve(st: State, plans: ActivePlan[]): State {
   const t: State = { ...st, plans, approved: true, approvedAt: st.approvedAt ?? now, interviewDone: true, interviewPos: null, lastReview: st.lastReview ?? now, settings: { ...st.settings, overtime, quiet } };
   const r = buildSchedule(t, now, now); return seedFromTest({ ...t, sessions: r.sessions, conflicts: r.conflicts });
 }
+const homeReset = (st: State) => ({ rx: Object.fromEntries(Object.entries(st.rx).filter(([k]) => !MOVE[k])), skill: {} });
+/** Saves new numbers for home moves and gym lifts, then refits the workouts. */
+export function setLevel(st: State, a: Answers): State {
+  const answers = { ...st.answers, ...a }; const moved = LIFTS.map(([k]) => k).filter((k) => Number(a['gym.' + k] ?? 0) !== Number(st.answers['gym.' + k] ?? 0)); const rx = { ...st.rx };
+  if (moved.length) for (const g of Object.values(G)) for (const id of [g.id, ...g.alt]) if (rx[id]) delete rx[id];
+  const n = seedFromTest({ ...st, answers, rx }); return st.approved ? replan(n, 'your own numbers changed your level', 'New level') : n;
+}
 /** Test results become starting levels and personal bests. */
 export function seedFromTest(st: State): State {
   const t = profile(st.answers).test; const best = { ...st.best }; const up = (k: string, v: any) => { const n = Number(v); if (n > 0 && !(best[k] > n)) best[k] = n; };
   up('push_up', t.pushups); up('pull_up', t.pullups); up('dead_hang', t.hang); up('plank', t.plank);
-  if (Number(t.pushups) >= 5) up('knee_push', 12); if (Number(t.pullups) >= 1) { up('negative', 4); up('dead_hang', 20); up('chin_neg', 4); up('chin_up', t.pullups); }
-  if (Number(t.negative) >= 5) up('negative', Math.min(6, Math.floor(Number(t.negative) / 4))); if (Number(t.negative) >= 5) up('dead_hang', 20);
-  if (Number(t.pushups) >= 12) up('pike_push', 5); if (Number(t.plank) >= 45) up('tuck_hollow', 30);
-  const any = ['pushups', 'pullups', 'hang', 'plank', 'negative'].some((k) => t[k] !== undefined && t[k] !== null);
-  const rec = { date: today(), pushups: n(t.pushups), pullups: n(t.pullups), hang: n(t.hang), plank: n(t.plank), negative: n(t.negative) };
+  up('chin_up', t.chinups); up('knee_push', t.kneepush); up('pike_push', t.pike); up('hang_knee', t.kneeraise); up('hollow', t.hollow); up('split_squat', t.split); up('squat', t.squat);
+  const rec = { date: today(), ...Object.fromEntries(BENCH.map((b) => [b.key, n(t[b.key])]).filter(([, v]) => v !== undefined)) } as State['tests'][number]; const any = Object.keys(rec).length > 1;
   const last = st.tests[st.tests.length - 1]; const same = last && JSON.stringify({ ...last, date: 0 }) === JSON.stringify({ ...rec, date: 0 });
-  return { ...st, best, tests: any && !same ? [...st.tests, rec] : st.tests };
+  if (!any || same) return { ...st, best };
+  // new numbers: earlier home targets no longer apply
+  return { ...st, best, tests: [...st.tests.filter((x) => x.date !== rec.date), rec], ...homeReset(st) };
   function n(v: any) { return v === undefined || v === null || v === '' ? undefined : Number(v); }
 }
 const snapshot = (st: State, label: string) => [...st.undo, { label, sessions: st.sessions, plans: st.plans }].slice(-10);
@@ -67,7 +76,7 @@ export function undoLast(st: State): State {
 }
 /** Call on every app open: marks missed sessions and extends the calendar. */
 export function rollover(st: State): State {
-  if (st.rules !== RULES) { const t = { ...st, rules: RULES }; return rollover(st.approved ? replan(t, 'home training now has more strength days', 'More strength at home') : t); }
+  if (st.rules !== RULES) { const t = { ...st, rules: RULES, ...(st.tests.length ? homeReset(st) : {}) }; return rollover(st.approved ? replan(t, 'exercises now follow your own numbers', 'Fitted to your level') : t); }
   if (!st.approved) return st; const now = today(); const texts: string[] = []; let missed = 0; const base = st.sessions;
   const paused = (d: ISODate) => st.pause.some((x) => d >= x.from && (!x.to || d <= x.to));
   const sessions = st.sessions.map((s) => { if (s.date < now && s.status === 'planned') { if (paused(s.date)) return { ...s, status: 'skipped' as const }; missed++; if (s.sport !== 'home' || diffDays(now, s.date) <= 2) texts.push(s.key ? `You missed ${s.title.toLowerCase()} on ${nice(s.date)}. It only comes back if there is a safe gap.` : `You missed ${s.title.toLowerCase()} on ${nice(s.date)}. It is let go, not squeezed in.`); return { ...s, status: 'missed' as const }; } return s; });

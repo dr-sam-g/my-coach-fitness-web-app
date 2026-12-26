@@ -7,7 +7,7 @@ export type Focus = 'pull' | 'push' | 'core' | 'mobility' | 'legs' | 'full' | 'u
 export type Answers = Record<string, any>;
 
 export interface ExerciseSpec { id: string; sets: number; reps?: number; secs?: number; rest: number; kg?: number }
-export interface Mods { quiet?: boolean; noBar?: boolean; small?: boolean; tired?: boolean; short?: boolean; sore?: Focus[]; focus?: Focus; was?: { intensity: Intensity; variant: string } }
+export interface Mods { quiet?: boolean; noBar?: boolean; noKit?: boolean; small?: boolean; tired?: boolean; short?: boolean; sore?: Focus[]; focus?: Focus; was?: { intensity: Intensity; variant: string } }
 export interface Session {
   mods?: Mods;
   id: string; date: ISODate; start: string | null; minutes: number;
@@ -54,7 +54,7 @@ export interface State {
   shiftTemplates: ShiftTemplate[]; shifts: Record<ISODate, Shift>;
   checkins: Record<ISODate, CheckIn>; activities: Activity[];
   rx: Record<string, Rx>; best: Record<string, number>; skill: Record<string, number>;
-  tests: { date: ISODate; pushups?: number; pullups?: number; hang?: number; plank?: number; negative?: number }[];
+  tests: ({ date: ISODate } & Partial<Record<import('./level').BenchKey, number>>)[];
   pains: PainFlag[]; pause: { from: ISODate; to: ISODate | null; why: 'ill' | 'injured' | 'break' }[];
   custom: CustomWorkout[]; lastReview: ISODate | null; volume: number; reviews: { date: ISODate; answers: Answers }[];
   food: Record<ISODate, { protein: number; water: number; items: { name: string; protein: number }[] }>;

@@ -11,13 +11,14 @@ import { Calendar, Changes, Shifts } from './ui/calendar';
 import { Train, PlanPage, Templates, Setup, Exercises, ExercisePage, Custom } from './ui/train';
 import { Player, Stop } from './ui/player';
 import { Progress, Review, Test } from './ui/progress';
+import { Gear, GoalPage, Goals, Level } from './ui/level';
 import { ActivityPage, Gps, Import, Log } from './ui/log';
 import { About, AnswersPage, Backup, Claude, Food, More, Pain, Pause, Reminders, Settings } from './ui/more';
 import { syncSoon } from './ui/push';
 import { getLive } from './ui/live';
 
 const TABS = [['today', 'Today'], ['calendar', 'Calendar'], ['train', 'Train'], ['progress', 'Progress'], ['more', 'More']];
-const PARENT: Record<string, string> = { plan: 'train', plans: 'train', setup: 'train', exercises: 'train', exercise: 'train', custom: 'train', gps: 'train', import: 'train', log: 'train', activity: 'progress', test: 'progress', food: 'more', answers: 'more', claude: 'more', reminders: 'more', settings: 'more', backup: 'more', about: 'more', pain: 'more', pause: 'more' };
+const PARENT: Record<string, string> = { plan: 'train', plans: 'train', setup: 'train', exercises: 'train', exercise: 'train', custom: 'train', gps: 'train', import: 'train', log: 'train', activity: 'progress', test: 'progress', level: 'progress', goals: 'train', gear: 'train', food: 'more', answers: 'more', claude: 'more', reminders: 'more', settings: 'more', backup: 'more', about: 'more', pain: 'more', pause: 'more' };
 function Screen() {
   const { tab, path } = useRoute(); const k = [tab, ...path].join('/');
   switch (tab) {
@@ -25,6 +26,7 @@ function Screen() {
     case 'calendar': return path[0] === 'shifts' ? <Shifts /> : path[0] === 'changes' ? <Changes /> : <Calendar key={k} path={path} />;
     case 'train': return <Train />; case 'plan': return <PlanPage id={path[0]} />; case 'plans': return <Templates />; case 'setup': return <Setup key={k} id={path[0]} />; case 'exercises': return <Exercises />; case 'exercise': return <ExercisePage key={k} id={path[0]} />; case 'custom': return <Custom path={path} />;
     case 'play': return <Player />; case 'stop': return <Stop />; case 'progress': return <Progress />; case 'review': return <Review />; case 'test': return <Test />;
+    case 'level': return <Level />; case 'goals': return path[0] ? <GoalPage key={k} id={path[0]} /> : <Goals />; case 'gear': return <Gear />;
     case 'log': return <Log key={k} id={path[0]} />; case 'gps': return <Gps />; case 'import': return <Import />; case 'activity': return <ActivityPage id={path[0]} />;
     case 'more': return <More />; case 'food': return <Food />; case 'answers': return <AnswersPage />; case 'claude': return <Claude key={k} imp={path[0] === 'import'} />; case 'reminders': return <Reminders />; case 'settings': return <Settings />; case 'backup': return <Backup />; case 'about': return <About />; case 'pain': return <Pain />; case 'pause': return <Pause />;
     default: return <div class="app"><h1>This page does not exist</h1><Btn kind="main" onClick={() => go('today', true)}>Go to today</Btn></div>;

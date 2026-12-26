@@ -1,12 +1,15 @@
 import type { Area } from '../core/types';
-/** Curated home moves. Everything here needs only the floor, a wall or a pull-up bar. */
+import type { Kit } from './gear';
+import type { Lift } from '../core/level';
+/** Curated home moves. Without `kit`, a move needs only the floor, a wall or a pull-up bar. */
 export interface Move {
   id: string; name: string; fam: Fam; unit: 'reps' | 'secs'; side?: boolean; tempo: number;
   lo: number; hi: number; lvl: 1 | 2 | 3 | 4 | 5; bar?: boolean; wall?: boolean; loud?: boolean; wide?: boolean;
   stress: Area[]; muscles: string[]; cues: string[]; oops: string[];
   easier?: string; harder?: string; needs?: Record<string, number>; anim?: string; db?: string;
+  /** any one of these is enough */ kit?: Kit[]; /** share of a main lift, weight in one hand */ load?: [Lift, number];
 }
-export type Fam = 'pull' | 'chin' | 'hang' | 'back' | 'push' | 'pike' | 'legraise' | 'hollow' | 'core' | 'legs' | 'hinge' | 'mob' | 'warm' | 'cardio';
+export type Fam = 'pull' | 'chin' | 'hang' | 'back' | 'push' | 'pike' | 'legraise' | 'hollow' | 'core' | 'legs' | 'hinge' | 'arms' | 'mob' | 'warm' | 'cardio';
 type M = Omit<Move, 'fam'>;
 const f = (fam: Fam, list: M[]): Move[] => list.map((m) => ({ ...m, fam }));
 
@@ -86,7 +89,7 @@ export const MOVES: Move[] = [
       cues: ['Start still, shoulders active', 'Curl knees up past hip height', 'Lower slowly so you do not swing'], oops: ['Swinging into the next rep', 'Only lifting the thighs, not the pelvis'], easier: 'reverse_crunch', harder: 'hang_leg', needs: { dead_hang: 20 } },
     { id: 'hang_leg', name: 'Hanging leg raise', unit: 'reps', tempo: 5, lo: 3, hi: 10, lvl: 4, bar: true, stress: ['shoulder', 'back'], muscles: ['abdominals', 'forearms'], anim: 'hang_leg', db: 'Hanging_Leg_Raise',
       cues: ['Legs straight, toes long', 'Lift to at least hip height', 'Take three seconds to lower'], oops: ['Leaning far back', 'Bending the knees as you tire'], easier: 'hang_knee', harder: 'toes_bar', needs: { hang_knee: 10, dead_hang: 30 } },
-    { id: 'toes_bar', name: 'Toes to bar', unit: 'reps', tempo: 5, lo: 2, hi: 8, lvl: 5, bar: true, stress: ['shoulder', 'back'], muscles: ['abdominals', 'lats', 'forearms'], db: 'Hanging_Pike',
+    { id: 'toes_bar', name: 'Toes to bar', unit: 'reps', tempo: 5, lo: 2, hi: 8, lvl: 5, bar: true, stress: ['shoulder', 'back'], muscles: ['abdominals', 'lats', 'forearms'], anim: 'toes_bar', db: 'Hanging_Pike',
       cues: ['Press the bar down as you lift', 'Touch gently with straight legs', 'Lower without swinging'], oops: ['Using a big swing', 'Dropping the legs'], easier: 'hang_leg', needs: { hang_leg: 8 } },
   ]),
   ...f('hollow', [
@@ -186,6 +189,111 @@ export const MOVES: Move[] = [
       cues: ['Step back one foot at a time', 'Hold the plank for a beat', 'Step in and stand tall'], oops: ['Rounding to reach the floor', 'Skipping the stand'], harder: 'burpee' },
     { id: 'squat_pulse', name: 'Fast squat', unit: 'secs', tempo: 1, lo: 20, hi: 45, lvl: 1, stress: ['knee'], muscles: ['quadriceps', 'glutes'], anim: 'squat',
       cues: ['Full depth, no bounce', 'Keep the chest up', 'Even pace throughout'], oops: ['Half-depth reps', 'Heels lifting'], harder: 'jump_squat' },
+  ]),
+  // --- big skills, and moves for extra equipment (kit). Those appear only when the user owns it.
+  ...f('push', [
+    { id: 'oap_neg', name: "One-arm push-up lowering", unit: 'reps', tempo: 7, lo: 1, hi: 6, lvl: 5, side: true, needs: { archer_push: 8 }, stress: ["shoulder", "wrist", "elbow"], muscles: ["chest", "triceps", "shoulders", "abdominals"], anim: 'oap', db: 'Single-Arm_Push-Up',
+      cues: ["Feet wide, free hand behind your back", "Lower for five seconds, chest square to the floor", "Put the second hand down to push back up"], oops: ["Twisting open towards the free side", "Dropping through the last part"] },
+    { id: 'oap', name: "One-arm push-up", unit: 'reps', tempo: 4, lo: 1, hi: 6, lvl: 5, side: true, needs: { oap_neg: 5 }, stress: ["shoulder", "wrist", "elbow"], muscles: ["chest", "triceps", "shoulders", "abdominals"], anim: 'oap', db: 'Single-Arm_Push-Up',
+      cues: ["Feet wide, working hand under your chest", "Brace as if someone will push you over", "Elbow stays close on the way up"], oops: ["Hips turning up", "Shrugging the working shoulder"] },
+    { id: 'planche_lean', name: "Planche lean", unit: 'secs', tempo: 1, lo: 10, hi: 30, lvl: 4, needs: { lean_push: 8 }, stress: ["shoulder", "wrist"], muscles: ["shoulders", "chest", "abdominals"], anim: 'planche_lean',
+      cues: ["Start in a push-up with elbows locked", "Lean until your shoulders pass your fingers", "Push the floor away and tuck your tail"], oops: ["Bending the elbows", "Dropping between the shoulder blades"] },
+    { id: 'tuck_planche', name: "Tuck planche", unit: 'secs', tempo: 1, lo: 3, hi: 12, lvl: 5, needs: { planche_lean: 25 }, stress: ["shoulder", "wrist"], muscles: ["shoulders", "chest", "abdominals"], anim: 'tuck_planche',
+      cues: ["Knees tight to your chest", "Lean forward until your feet float up", "Lock your elbows before you lift"], oops: ["Jumping into it", "Bent elbows"] },
+    { id: 'adv_planche', name: "Open tuck planche", unit: 'secs', tempo: 1, lo: 3, hi: 10, lvl: 5, needs: { tuck_planche: 10 }, stress: ["shoulder", "wrist"], muscles: ["shoulders", "chest", "abdominals"], anim: 'adv_planche',
+      cues: ["From a tuck planche, flatten your back", "Move your knees away from your chest", "Lean a little further to stay level"], oops: ["Hips dropping", "Holding past clean form"] },
+    { id: 'db_floor', name: "Dumbbell floor press", unit: 'reps', tempo: 4, lo: 6, hi: 12, lvl: 2, kit: ['db'], load: ['bench', 0.36], stress: ["shoulder", "elbow"], muscles: ["chest", "triceps", "shoulders"], db: 'Dumbbell_Floor_Press',
+      cues: ["Lie down, knees bent, weights over your chest", "Lower until your upper arms touch the floor", "Press up and slightly together"], oops: ["Bouncing the elbows", "Wrists bending back"] },
+    { id: 'dip', name: "Dip", unit: 'reps', tempo: 4, lo: 3, hi: 12, lvl: 3, kit: ['dip'], needs: { push_up: 15 }, stress: ["shoulder", "elbow"], muscles: ["chest", "triceps", "shoulders"], db: 'Parallel_Bar_Dip',
+      cues: ["Start on straight arms, shoulders down", "Lower until your upper arms are level", "Lean slightly forward"], oops: ["Dropping too deep", "Shoulders rolling forward"] },
+    { id: 'ring_dip', name: "Ring dip", unit: 'reps', tempo: 5, lo: 1, hi: 8, lvl: 5, kit: ['rings'], needs: { push_up: 30 }, stress: ["shoulder", "elbow"], muscles: ["chest", "triceps", "shoulders"], db: 'Ring_Dips',
+      cues: ["Hold the rings still at the top", "Keep them close to your body", "Lower slowly, then press"], oops: ["Rings drifting out", "Dropping too deep"] },
+    { id: 'vest_push', name: "Weighted push-up", unit: 'reps', tempo: 4, lo: 5, hi: 12, lvl: 4, kit: ['vest'], load: ['bench', 0.2], needs: { push_up: 20 }, stress: ["wrist", "shoulder"], muscles: ["chest", "triceps", "shoulders"], anim: 'push_up',
+      cues: ["Weight sits high and tight on your back", "Body in one line", "Chest close to the floor"], oops: ["Hips sagging under the load", "Cutting the depth"] },
+  ]),
+  ...f('pike', [
+    { id: 'hspu', name: "Wall handstand push-up", unit: 'reps', tempo: 5, lo: 1, hi: 6, lvl: 5, wall: true, wide: true, needs: { hs_neg: 5, hs_hold: 40 }, stress: ["shoulder", "wrist", "neck", "elbow"], muscles: ["shoulders", "triceps", "abdominals"], anim: 'hspu',
+      cues: ["Heels rest lightly on the wall", "Head lowers just in front of your hands", "Press until your arms are straight"], oops: ["Dropping onto the head", "Arching the lower back"] },
+    { id: 'hs_tap', name: "Wall handstand shoulder tap", unit: 'reps', tempo: 3, lo: 2, hi: 10, lvl: 5, wall: true, wide: true, needs: { hs_hold: 45 }, stress: ["shoulder", "wrist", "neck"], muscles: ["shoulders", "abdominals"], anim: 'hs_tap',
+      cues: ["Chest to the wall, hands under shoulders", "Shift your weight before you lift a hand", "Tap lightly, then change sides"], oops: ["Swinging the hips", "Rushing the taps"] },
+    { id: 'hs_free', name: "Free handstand", unit: 'secs', tempo: 1, lo: 3, hi: 20, lvl: 5, wall: true, wide: true, needs: { hs_tap: 8 }, stress: ["shoulder", "wrist", "neck"], muscles: ["shoulders", "abdominals"], anim: 'hs_free',
+      cues: ["Kick up softly near a wall", "Grip the floor with your fingertips", "Look between your hands and push tall"], oops: ["Kicking too hard", "Bending the elbows to save it"] },
+    { id: 'db_press', name: "Standing dumbbell press", unit: 'reps', tempo: 4, lo: 6, hi: 12, lvl: 2, kit: ['db'], load: ['press', 0.4], stress: ["shoulder"], muscles: ["shoulders", "triceps"], db: 'Standing_Dumbbell_Press',
+      cues: ["Squeeze your glutes and keep ribs down", "Press until your arms are by your ears", "Lower to shoulder height"], oops: ["Leaning back", "Half reps"] },
+    { id: 'kb_press', name: "Kettlebell press", unit: 'reps', tempo: 4, lo: 4, hi: 10, lvl: 3, side: true, kit: ['kb'], load: ['press', 0.4], stress: ["shoulder"], muscles: ["shoulders", "triceps"], db: 'One-Arm_Kettlebell_Military_Press_To_The_Side',
+      cues: ["Weight rests on your forearm", "Squeeze your glutes and press up", "Lower under control"], oops: ["Leaning away", "A bent wrist"] },
+  ]),
+  ...f('pull', [
+    { id: 'high_pull', name: "Explosive high pull-up", unit: 'reps', tempo: 4, lo: 2, hi: 6, lvl: 5, bar: true, needs: { chest_bar: 6 }, stress: ["shoulder", "elbow"], muscles: ["lats", "biceps", "middle back"], anim: 'chest_bar',
+      cues: ["Pull as fast as you can from a still hang", "Aim the bar at your lower chest", "Rest fully between sets"], oops: ["Kipping with the legs", "Doing tired, slow reps"] },
+    { id: 'mu_neg', name: "Muscle-up lowering", unit: 'reps', tempo: 8, lo: 1, hi: 4, lvl: 5, bar: true, needs: { high_pull: 5 }, stress: ["shoulder", "elbow"], muscles: ["lats", "triceps", "chest", "biceps"], anim: 'muscle_up', db: 'Muscle_Up',
+      cues: ["Start above a fixed bar with straight arms", "Lower through the dip, then roll the wrists", "Finish in a slow full hang"], oops: ["Dropping through the turn", "Using a door-frame bar"] },
+    { id: 'muscle_up', name: "Muscle-up", unit: 'reps', tempo: 6, lo: 1, hi: 4, lvl: 5, bar: true, needs: { mu_neg: 3 }, stress: ["shoulder", "elbow"], muscles: ["lats", "triceps", "chest", "biceps"], anim: 'muscle_up', db: 'Muscle_Up',
+      cues: ["Use a fixed bar with free space above", "Pull high, then drive the chest over", "Press out to straight arms"], oops: ["One elbow going over first", "Using a door-frame bar"] },
+    { id: 'tuck_fl', name: "Tuck front lever", unit: 'secs', tempo: 1, lo: 5, hi: 20, lvl: 4, bar: true, needs: { active_hang: 30, pull_up: 8 }, stress: ["shoulder", "elbow"], muscles: ["lats", "abdominals", "middle back"], anim: 'tuck_fl',
+      cues: ["Pull the bar down with straight arms", "Knees to chest, back level with the floor", "Keep your shoulders away from your ears"], oops: ["Bending the elbows", "Hips hanging low"] },
+    { id: 'adv_fl', name: "Open tuck front lever", unit: 'secs', tempo: 1, lo: 5, hi: 15, lvl: 5, bar: true, needs: { tuck_fl: 15 }, stress: ["shoulder", "elbow"], muscles: ["lats", "abdominals", "middle back"], anim: 'adv_fl',
+      cues: ["From a tuck, move the knees over your hips", "Flatten your lower back", "Push the bar towards your thighs"], oops: ["Rounding to make it easier", "Bending the elbows"] },
+    { id: 'one_fl', name: "One-leg front lever", unit: 'secs', tempo: 1, lo: 3, hi: 12, lvl: 5, bar: true, needs: { adv_fl: 12 }, stress: ["shoulder", "elbow"], muscles: ["lats", "abdominals", "middle back"], anim: 'one_fl',
+      cues: ["Stretch one leg, keep the other tucked", "Stay level from shoulder to heel", "Change legs every set"], oops: ["Hips sagging", "Turning towards the straight leg"] },
+    { id: 'front_lever', name: "Front lever", unit: 'secs', tempo: 1, lo: 2, hi: 12, lvl: 5, bar: true, needs: { one_fl: 8 }, stress: ["shoulder", "elbow"], muscles: ["lats", "abdominals", "middle back"], anim: 'front_lever',
+      cues: ["Squeeze your glutes and point your toes", "Pull the bar towards your hips", "Stop when your hips drop"], oops: ["Bent arms", "A hollow, sagging middle"] },
+    { id: 'band_pull', name: "Band-assisted pull-up", unit: 'reps', tempo: 4, lo: 3, hi: 10, lvl: 2, bar: true, kit: ['band'], needs: { dead_hang: 10 }, stress: ["shoulder", "elbow"], muscles: ["lats", "biceps", "middle back"], db: 'Band_Assisted_Pull-Up',
+      cues: ["Loop the band firmly and test it first", "Pull your elbows to your ribs", "Lower for three seconds"], oops: ["Bouncing out of the bottom", "Letting the band slip off the foot"] },
+    { id: 'vest_pull', name: "Weighted pull-up", unit: 'reps', tempo: 4, lo: 2, hi: 6, lvl: 4, bar: true, kit: ['vest'], load: ['row', 0.12], needs: { pull_up: 8 }, stress: ["shoulder", "elbow"], muscles: ["lats", "biceps", "middle back"], anim: 'pull_up',
+      cues: ["Start with the smallest weight", "Full hang to chin over the bar", "Step down after the last rep"], oops: ["Shortening the range", "Adding weight every session"] },
+  ]),
+  ...f('chin', [
+    { id: 'oac_neg', name: "One-arm chin-up lowering", unit: 'reps', tempo: 8, lo: 1, hi: 4, lvl: 5, side: true, bar: true, needs: { archer_pull: 5 }, stress: ["shoulder", "elbow"], muscles: ["biceps", "lats", "forearms"], anim: 'oac', db: 'One_Arm_Chin-Up',
+      cues: ["Use both hands to get your chin over the bar", "Let go with one hand, lower for five seconds", "Stay close to the bar"], oops: ["Dropping at the bottom", "Training it with sore elbows"] },
+    { id: 'oac', name: "One-arm chin-up", unit: 'reps', tempo: 5, lo: 1, hi: 3, lvl: 5, side: true, bar: true, needs: { oac_neg: 3 }, stress: ["shoulder", "elbow"], muscles: ["biceps", "lats", "forearms"], anim: 'oac', db: 'One_Arm_Chin-Up',
+      cues: ["Set your shoulder before you pull", "Pull your elbow to your hip", "Lower with control every time"], oops: ["Swinging to start", "Too many hard attempts in a week"] },
+  ]),
+  ...f('core', [
+    { id: 'tuck_l', name: "Tucked floor lift", unit: 'secs', tempo: 1, lo: 5, hi: 20, lvl: 3, needs: { hollow: 30 }, stress: ["wrist", "shoulder"], muscles: ["abdominals", "triceps", "shoulders"], anim: 'tuck_l',
+      cues: ["Sit tall, hands flat beside your hips", "Push your shoulders down and lift", "Keep both knees tucked high"], oops: ["Shrugging", "Letting the feet drag"] },
+    { id: 'one_l', name: "One-leg L-sit", unit: 'secs', tempo: 1, lo: 4, hi: 15, lvl: 4, needs: { tuck_l: 15 }, stress: ["wrist", "shoulder"], muscles: ["abdominals", "triceps", "quadriceps"], anim: 'one_l',
+      cues: ["Lift into the tuck first", "Straighten one leg in front of you", "Change legs every set"], oops: ["Leaning far back", "Bending the elbows"] },
+    { id: 'l_sit', name: "L-sit", unit: 'secs', tempo: 1, lo: 3, hi: 20, lvl: 5, needs: { one_l: 10 }, stress: ["wrist", "shoulder"], muscles: ["abdominals", "triceps", "quadriceps"], anim: 'l_sit',
+      cues: ["Lock your elbows and push down hard", "Legs straight, toes pointed", "Lift the hips off the floor"], oops: ["Heels dropping", "Holding your breath"] },
+    { id: 'renegade', name: "Plank row", unit: 'reps', tempo: 4, lo: 4, hi: 10, lvl: 3, kit: ['db', 'kb'], load: ['row', 0.26], needs: { push_up: 12, plank: 45 }, stress: ["wrist", "shoulder"], muscles: ["abdominals", "middle back", "lats"], db: 'Alternating_Renegade_Row',
+      cues: ["Push-up position, feet wide, hands on the weights", "Row one weight without turning", "Set it down quietly, change sides"], oops: ["Hips rocking", "Using round weights that can roll"] },
+    { id: 'wheel_out', name: "Wheel roll-out", unit: 'reps', tempo: 5, lo: 3, hi: 12, lvl: 3, kit: ['wheel'], needs: { plank: 45 }, stress: ["back", "shoulder"], muscles: ["abdominals", "lats", "shoulders"], db: 'Ab_Roller',
+      cues: ["Kneel on something soft", "Tuck your tail and roll out slowly", "Stop before your back arches"], oops: ["Sagging in the middle", "Rolling further than you control"] },
+  ]),
+  ...f('legs', [
+    { id: 'pistol_neg', name: "Pistol squat lowering", unit: 'reps', tempo: 6, lo: 2, hi: 6, lvl: 4, side: true, needs: { split_squat: 12 }, stress: ["knee", "ankle"], muscles: ["quadriceps", "glutes", "hamstrings"], anim: 'pistol',
+      cues: ["Reach both arms forward for balance", "Lower for four seconds on one leg", "Use both legs to stand up"], oops: ["Heel lifting", "Knee falling inwards"] },
+    { id: 'pistol', name: "Pistol squat", unit: 'reps', tempo: 5, lo: 1, hi: 8, lvl: 5, side: true, needs: { pistol_neg: 5 }, stress: ["knee", "ankle"], muscles: ["quadriceps", "glutes", "hamstrings"], anim: 'pistol',
+      cues: ["Free leg straight in front of you", "Sit down between your hips", "Drive up through the whole foot"], oops: ["Dropping into the bottom", "Knee falling inwards"] },
+    { id: 'goblet', name: "Goblet squat", unit: 'reps', tempo: 4, lo: 8, hi: 15, lvl: 2, kit: ['db', 'kb'], load: ['squat', 0.45], stress: ["knee"], muscles: ["quadriceps", "glutes", "hamstrings"], db: 'Goblet_Squat',
+      cues: ["Hold one weight at your chest", "Sit between your knees", "Keep your heels down"], oops: ["Folding forward", "Cutting the depth"] },
+    { id: 'db_split', name: "Dumbbell split squat", unit: 'reps', tempo: 4, lo: 6, hi: 12, lvl: 3, side: true, kit: ['db'], load: ['squat', 0.16], needs: { lunge: 10 }, stress: ["knee"], muscles: ["quadriceps", "glutes"], db: 'Split_Squat_with_Dumbbells',
+      cues: ["Weights hang by your sides", "Back knee drops straight down", "Push through the front foot"], oops: ["Pushing off the back foot", "Front heel lifting"] },
+  ]),
+  ...f('back', [
+    { id: 'db_row', name: "One-arm dumbbell row", unit: 'reps', tempo: 4, lo: 8, hi: 14, lvl: 2, side: true, kit: ['db', 'kb'], load: ['row', 0.48], stress: ["elbow"], muscles: ["lats", "middle back", "biceps"], db: 'One-Arm_Dumbbell_Row',
+      cues: ["Rest one hand on something sturdy", "Pull the weight to your hip", "Pause, then lower fully"], oops: ["Twisting the body", "Pulling to the shoulder"] },
+    { id: 'db_row2', name: "Bent-over dumbbell row", unit: 'reps', tempo: 4, lo: 8, hi: 14, lvl: 2, kit: ['db'], load: ['row', 0.36], stress: ["back", "elbow"], muscles: ["middle back", "lats", "biceps"], db: 'Bent_Over_Two-Dumbbell_Row',
+      cues: ["Hinge until your chest faces the floor", "Pull both weights to your ribs", "Keep your back long"], oops: ["Standing up as you pull", "Rounding the back"] },
+    { id: 'band_apart', name: "Band pull-apart", unit: 'reps', tempo: 3, lo: 10, hi: 20, lvl: 1, kit: ['band'], stress: ["shoulder"], muscles: ["middle back", "shoulders"], db: 'Band_Pull_Apart',
+      cues: ["Arms straight at chest height", "Pull the band to your chest", "Return slowly"], oops: ["Shrugging", "Bending the elbows"] },
+    { id: 'ring_row', name: "Ring row", unit: 'reps', tempo: 4, lo: 5, hi: 14, lvl: 2, kit: ['rings'], stress: ["elbow"], muscles: ["middle back", "lats", "biceps"], db: 'Inverted_Row_with_Straps',
+      cues: ["Straight body from heels to head", "Pull your chest to your hands", "Walk your feet forward to make it harder"], oops: ["Hips sagging", "Leading with the chin"] },
+  ]),
+  ...f('hinge', [
+    { id: 'db_rdl', name: "Dumbbell straight-leg deadlift", unit: 'reps', tempo: 5, lo: 8, hi: 14, lvl: 2, kit: ['db'], load: ['deadlift', 0.26], stress: ["back"], muscles: ["hamstrings", "glutes", "lower back"], db: 'Stiff-Legged_Dumbbell_Deadlift',
+      cues: ["Slide the weights down your thighs", "Push your hips back, knees soft", "Stand tall and squeeze"], oops: ["Rounding the back", "Turning it into a squat"] },
+    { id: 'kb_swing', name: "One-arm kettlebell swing", unit: 'reps', tempo: 2, lo: 8, hi: 15, lvl: 3, side: true, wide: true, kit: ['kb'], load: ['deadlift', 0.18], stress: ["back", "shoulder"], muscles: ["glutes", "hamstrings", "lower back"], db: 'One-Arm_Kettlebell_Swings',
+      cues: ["Hike the weight back between your legs", "Snap your hips, arm stays loose", "Stop at chest height"], oops: ["Lifting with the arm", "Rounding the back"] },
+  ]),
+  ...f('arms', [
+    { id: 'db_curl', name: "Dumbbell curl", unit: 'reps', tempo: 4, lo: 8, hi: 14, lvl: 1, kit: ['db'], load: ['row', 0.25], stress: ["elbow"], muscles: ["biceps", "forearms"], db: 'Dumbbell_Bicep_Curl',
+      cues: ["Elbows stay by your ribs", "Turn your palms up as you lift", "Lower for three seconds"], oops: ["Swinging the hips", "Elbows drifting forward"] },
+    { id: 'db_lateral', name: "Dumbbell side raise", unit: 'reps', tempo: 4, lo: 10, hi: 18, lvl: 1, kit: ['db'], load: ['press', 0.17], stress: ["shoulder"], muscles: ["shoulders"], db: 'Side_Lateral_Raise',
+      cues: ["Lift out to the side, not the front", "Stop at shoulder height", "Lower slowly"], oops: ["Shrugging", "Swinging the weights"] },
+    { id: 'db_tri', name: "Overhead dumbbell extension", unit: 'reps', tempo: 4, lo: 8, hi: 14, lvl: 2, kit: ['db'], load: ['bench', 0.2], stress: ["elbow", "shoulder"], muscles: ["triceps"], db: 'Standing_Dumbbell_Triceps_Extension',
+      cues: ["Hold one weight behind your head", "Elbows point forward", "Straighten your arms fully"], oops: ["Elbows flaring out", "Arching the back"] },
   ]),
 ];
 export const MOVE: Record<string, Move> = Object.fromEntries(MOVES.map((m) => [m.id, m]));

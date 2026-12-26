@@ -19,7 +19,7 @@ export function QBody({ q, a, set, next }: { q: Q; a: Answers; set: (v: any) => 
   const v = a[q.id];
   if (q.type === 'one' || q.type === 'many') {
     const many = q.type === 'many'; const on = (x: string) => (many ? arr(v).includes(x) : String(v) === x); const grid = many && q.opts!.length > 6 && !q.opts!.some((o) => o.d);
-    const tap = (x: string) => { if (!many) { set(x); setTimeout(next, 170); return; } const l = arr(v); set(x === q.none ? (l.includes(x) ? [] : [x]) : l.includes(x) ? l.filter((y) => y !== x) : [...l.filter((y) => y !== q.none), x]); };
+    const tap = (x: string) => { if (!many) { set(x); setTimeout(next, 170); return; } const l = arr(v); set(x === q.none ? (l.includes(x) ? [] : [x]) : l.includes(x) ? l.filter((y) => y !== x) : [...l.filter((y) => y !== q.none), x].slice(-(q.cap ?? 99))); };
     return <div class={`opts ${grid ? 'grid' : ''}`} role={many ? 'group' : 'radiogroup'} aria-label={q.title}>{q.opts!.map((o) => <button type="button" role={many ? 'checkbox' : 'radio'} aria-checked={on(o.v)} class={`opt ${many ? '' : 'one'} ${on(o.v) ? 'on' : ''}`} onClick={() => tap(o.v)}><span>{o.l}{o.d && <small>{o.d}</small>}</span><i class="tick">{on(o.v) && <Icon n="check" s={18} />}</i></button>)}</div>;
   }
   if (q.type === 'num') return <NumBox q={q} v={Number(v ?? q.start ?? 0)} set={set} />;
