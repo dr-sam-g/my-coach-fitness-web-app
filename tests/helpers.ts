@@ -1,0 +1,12 @@
+import { approve, freshState } from '../src/core/engine';
+import { makePlans } from '../src/core/profile';
+import { setNow, zurichToMs, today, addDays } from '../src/core/dates';
+import { withPrefill } from '../src/data/questions';
+import type { State, Session, Shift } from '../src/core/types';
+export const at = (d: string, t = '05:00') => setNow(zurichToMs(d, t));
+export const base = (a: Record<string, any> = {}): State => ({ ...freshState(), answers: withPrefill(a) });
+export const go = (a: Record<string, any> = {}, x: Partial<State> = {}): State => { const s = { ...base(a), ...x }; return approve(s, makePlans(s.answers, today())); };
+export const ALL = { history: 'many', gap: 'now', activity: '6', plans: ['home', 'tri', 'gym'], rank: ['home', 'tri', 'gym'], days: ['0', '1', '2', '3', '4', '5', '6'], workdayMax: '75', offMax: '240', work: 'shifts', 'tri.dist': 'olympic', 'tri.hours': '7', 'gym.days': '2', 'gym.exp': 'some', 'tri.swim': 'ok', 'tri.bike': 'some', 'tri.run': 'ok' };
+export const S: Record<string, Shift> = { D: { kind: 'day', start: '07:00', end: '16:00', name: 'Day' }, L: { kind: 'late', start: '14:00', end: '22:30', name: 'Late' }, N: { kind: 'night', start: '21:30', end: '07:30', name: 'Night' }, C: { kind: 'oncall', start: '08:00', end: '08:00', name: 'On call' }, O: { kind: 'off', start: '00:00', end: '00:00', name: 'Off' }, X: { kind: 'day', start: '07:00', end: '19:30', name: 'Long day' } };
+export const roster = (start: string, codes: string) => Object.fromEntries(codes.replace(/\s/g, '').split('').map((c, i) => [addDays(start, i), S[c]]));
+export const on = (s: State | { sessions: Session[] }, d: string) => s.sessions.filter((x) => x.date === d);
