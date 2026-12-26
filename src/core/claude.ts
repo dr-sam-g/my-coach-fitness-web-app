@@ -9,7 +9,7 @@ import { profile } from './profile';
 import { withLoad } from './load';
 import { envOf, allowed, unlocked } from './workout';
 import { getEx, exName } from './exdb';
-import { streak } from './stats';
+import { proven, streak } from './stats';
 
 export interface ShareOpts { body: boolean; health: boolean; words: boolean; shifts: boolean }
 export function summaryForClaude(st: State, o: ShareOpts): string {
@@ -19,7 +19,7 @@ export function summaryForClaude(st: State, o: ShareOpts): string {
   L.push('', '## Active plans'); for (const x of st.plans) L.push(`- ${x.priority}. ${x.name} (${x.kind}), ${x.perWeek} sessions a week, goal: ${x.goal}${x.eventDate ? `, event on ${x.eventDate}` : ''}${x.paused ? ', paused' : ''}. ${TEMPLATE[x.templateId]?.tagline ?? ''}`);
   L.push('', '## Upcoming schedule'); for (const s of st.sessions.filter((x) => x.date >= now && x.date <= to && x.status === 'planned')) L.push(`- ${s.date}${s.start ? ' ' + s.start : ''}: ${s.title}, ${s.minutes} min, ${s.intensity}${s.locked ? ' (locked)' : ''}`);
   if (o.shifts) { L.push('', '## Days with limits'); for (let d = now; d <= to; d = addDays(d, 1)) { const c = dayCtx(st, p, d, now); if (c.easyOnly || c.noHard) L.push(`- ${d}: ${c.easyOnly ? 'easy only' : 'no hard session'}${c.why ? `, because ${c.why}` : ''}`); } }
-  L.push('', '## Progress'); const s = streak(st); L.push(`- Streak: ${s.now} days (best ${s.best})`); for (const [k, v] of Object.entries(st.best)) L.push(`- Best ${exName(k)}: ${v}${MOVE[k]?.unit === 'secs' ? ' s' : ''}`);
+  L.push('', '## Progress'); const s = streak(st); L.push(`- Streak: ${s.now} days (best ${s.best})`); for (const [k, v] of Object.entries(proven(st))) L.push(`- Best ${exName(k)}: ${v}${MOVE[k]?.unit === 'secs' ? ' s' : ''}`);
   L.push('- Last 14 days:'); for (const a of st.activities.filter((x) => diffDays(now, x.date) <= 14)) L.push(`  - ${a.date}: ${a.sport}, ${a.minutes} min, effort ${a.rpe}/10${a.km ? `, ${a.km} km` : ''}`);
   if (o.health && st.pains.length) L.push(`- Sore areas to avoid: ${st.pains.map((x) => x.area).join(', ')}`);
   const b = weekBudget(st, p, monday(now), now); const e = envOf(st); const ok = MOVES.filter((m) => !['warm'].includes(m.fam) && allowed(m, { ...e, small: false })).map((m) => m.id);

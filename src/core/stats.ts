@@ -40,3 +40,10 @@ export function coachLine(st: State, ctx: 'start' | 'rest' | 'done' | 'missed' |
   return (L[style] ?? L.calm)[ctx];
 }
 export function weekSummary(st: State) { const w = monday(today()); const a = st.activities.filter((x) => x.date >= w); const s = st.sessions.filter((x) => x.date >= w && x.date <= addDays(w, 6)); return { done: a.length, planned: s.filter((x) => x.status !== 'skipped').length, minutes: a.reduce((x, y) => x + y.minutes, 0), load: a.reduce((x, y) => x + y.load, 0), planLoad: s.filter((x) => x.status !== 'skipped').reduce((x, y) => x + y.load, 0) }; }
+/** Only what was really tested or logged. Levels the coach assumes are never shown as personal bests. */
+export function proven(st: State): Record<string, number> {
+  const keys = new Set<string>(); const map = { pushups: 'push_up', pullups: 'pull_up', hang: 'dead_hang', plank: 'plank' } as const;
+  for (const t of st.tests) for (const [k, id] of Object.entries(map)) if (Number(t[k as keyof typeof map]) > 0) keys.add(id);
+  for (const a of st.activities) for (const l of a.exercises ?? []) if (l.form === 'clean' && !l.pain) keys.add(l.id);
+  return Object.fromEntries(Object.entries(st.best).filter(([k]) => keys.has(k)));
+}

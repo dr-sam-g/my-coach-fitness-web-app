@@ -7,7 +7,7 @@ export type Focus = 'pull' | 'push' | 'core' | 'mobility' | 'legs' | 'full' | 'u
 export type Answers = Record<string, any>;
 
 export interface ExerciseSpec { id: string; sets: number; reps?: number; secs?: number; rest: number; kg?: number }
-export interface Mods { quiet?: boolean; noBar?: boolean; small?: boolean; tired?: boolean; sore?: Focus[]; focus?: Focus }
+export interface Mods { quiet?: boolean; noBar?: boolean; small?: boolean; tired?: boolean; short?: boolean; sore?: Focus[]; focus?: Focus; was?: { intensity: Intensity; variant: string } }
 export interface Session {
   mods?: Mods;
   id: string; date: ISODate; start: string | null; minutes: number;
@@ -48,7 +48,7 @@ export interface Settings {
 }
 export interface State {
   v: 1; answers: Answers; interviewPos: string | null; interviewDone: boolean; approved: boolean; approvedAt: ISODate | null;
-  plans: ActivePlan[]; sessions: Session[]; changes: ChangeNote[]; undo: { label: string; sessions: Session[]; plans: ActivePlan[] }[];
+  plans: ActivePlan[]; sessions: Session[]; changes: ChangeNote[]; undo: { label: string; sessions: Session[]; plans: ActivePlan[]; answers?: Answers }[];
   shiftTemplates: ShiftTemplate[]; shifts: Record<ISODate, Shift>;
   checkins: Record<ISODate, CheckIn>; activities: Activity[];
   rx: Record<string, Rx>; best: Record<string, number>; skill: Record<string, number>;

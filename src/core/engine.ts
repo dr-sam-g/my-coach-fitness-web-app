@@ -1,4 +1,5 @@
-import type { ActivePlan, Activity, Answers, ISODate, Session, State } from './types';
+import type { ActivePlan, Activity, Answers, ISODate, Mods, Session, State } from './types';
+import { withLoad } from './load';
 import { buildSchedule, diffSchedules, noteFor, checkRules, WEEKS } from './planner';
 import { makePlans, makePlan, profile } from './profile';
 import { addDays, monday, today, nice, relDay, uid, nowMs, diffDays } from './dates';
@@ -59,7 +60,7 @@ export function replan(st: State, reason: string, label = 'Schedule update', bas
 export function undoLast(st: State): State {
   const u = st.undo[st.undo.length - 1]; if (!u) return st; const done = new Map(st.sessions.filter((s) => s.status === 'done').map((s) => [s.id, s]));
   const sessions = [...u.sessions.filter((s) => !done.has(s.id)), ...done.values()].sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? '99').localeCompare(b.start ?? '99'));
-  return { ...st, sessions, plans: u.plans, undo: st.undo.slice(0, -1), changes: noteFor([`Undone: ${u.label.toLowerCase()}.`], 'you tapped undo').concat(st.changes) };
+  return { ...st, sessions, plans: u.plans, answers: u.answers ?? st.answers, undo: st.undo.slice(0, -1), changes: noteFor([`Undone: ${u.label.toLowerCase()}.`], 'you tapped undo').concat(st.changes) };
 }
 /** Call on every app open: marks missed sessions and extends the calendar. */
 export function rollover(st: State): State {
@@ -96,3 +97,18 @@ export function plansAfterEdit(st: State, answers: Answers): ActivePlan[] {
 }
 export const newActivity = (x: Omit<Activity, 'id'>): Activity => ({ id: uid(), ...x });
 export { relDay, nowMs };
+/** Changes one session for today only: length, tired, sore, no bar, quiet, small space. */
+export function adapt(st: State, id: string, patch: { minutes?: number; mods?: Mods }): State {
+  return { ...st, sessions: st.sessions.map((s) => {
+    if (s.id !== id) return s; const mods: Mods = { ...s.mods, ...patch.mods }; let intensity = s.intensity, variant = s.variant;
+    const was = !!s.mods?.tired, is = !!mods.tired; const cardio = ['run', 'bike', 'swim', 'brick'].includes(s.sport);
+    if (is && !was) { mods.was = { intensity: s.intensity, variant: s.variant }; intensity = cardio || s.intensity === 'moderate' ? 'easy' : s.intensity === 'hard' ? 'moderate' : 'easy'; if (cardio && s.sport !== 'brick' && variant !== 'skills' && variant !== 'learn' && variant !== 'walkrun') variant = s.sport === 'swim' ? 'technique' : 'easy'; }
+    if (!is && was && mods.was) { intensity = mods.was.intensity; variant = mods.was.variant; delete mods.was; }
+    const hardPull = s.sport === 'home' ? s.focus === 'pull' && !is && !mods.noBar && !mods.sore?.includes('pull') : s.hardPull;
+    return withLoad({ ...s, mods, minutes: patch.minutes ?? s.minutes, intensity, variant, hardPull, key: is ? false : s.key });
+  }) };
+}
+/** A session that is not on the calendar, for training right now. */
+export function extra(sport: Session['sport'], focus: Session['focus'], minutes: number, title: string, x: Partial<Session> = {}): Session {
+  const hard = focus === 'pull' && sport === 'home'; return withLoad({ id: 'extra:' + uid(), date: today(), start: null, minutes, sport, focus, variant: '', title, planId: '', countsFor: [], intensity: focus === 'mobility' ? 'easy' : sport === 'hiit' || hard ? 'hard' : 'moderate', key: false, long: false, load: 0, upper: 0, lower: 0, hardPull: hard, heavyLegs: false, status: 'planned', locked: false, moved: false, why: 'You started this yourself.', tag: 'extra', ...x });
+}
