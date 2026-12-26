@@ -13,6 +13,7 @@ const LAST = 21 * 60 + 45, READY = 40;
 export function shiftOn(st: State, p: Profile, d: ISODate): Shift | null {
   const s = st.shifts[d]; if (s) return s.kind === 'off' ? null : s;
   if (p.work === 'none') return null;
+  if (st.shifts[addDays(d, -1)]?.kind === 'night') return null; // nobody works a normal day straight after a night
   return dow(d) < 5 ? { kind: 'day', start: p.workStart, end: p.workEnd, name: 'Work' } : null;
 }
 const span = (s: Shift) => { const a = toMin(s.start); let b = toMin(s.end); if (b <= a) b += 1440; return [a, b]; };
@@ -32,7 +33,7 @@ export function dayCtx(st: State, p: Profile, d: ISODate, now: ISODate): DayCtx 
     const [a, b] = span(sh); realEnd = b + (sh.kind === 'oncall' ? 0 : over);
     if (sh.kind === 'oncall') { windows.push([Math.max(free, p.earliest), LAST, 'free']); noHard = true; if (!why) why = 'you are on call'; }
     else {
-      const w1 = a - p.commute - READY; if (w1 - free >= 10) windows.push([free, w1, 'pre']);
+      const w1 = a - p.commute - READY - (sh.kind === 'night' ? 90 : 0); if (w1 - free >= 10) windows.push([free, w1, sh.kind === 'night' ? 'free' : 'pre']); // before a night: daytime, with time to nap
       const w2 = realEnd + p.commute + 15; if (LAST - w2 >= 10) windows.push([w2, LAST, 'post']);
       if (realEnd - a >= 720 && sh.kind !== 'night') { easyOnly = true; why = `your shift is likely to last ${Math.round((realEnd - a) / 60)} hours`; }
       if (sh.kind === 'night') { noHard = true; if (!why) why = 'you work tonight'; }

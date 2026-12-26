@@ -70,3 +70,8 @@ describe('random schedules', () => {
   it('plans 4 weeks quickly', () => { const s = go(ALL); const t = performance.now(); buildSchedule(s, M, M); expect(performance.now() - t).toBeLessThan(400); });
 });
 void shiftOn; void approve; void makePlans;
+
+it('before a night shift you train in the daytime, and the day after has no normal work', () => {
+  at('2027-01-04'); const st = replan({ ...go(ALL), shifts: roster('2027-01-06', 'N') }, 'roster'); const day = on(st, '2027-01-06').filter((s) => s.start);
+  expect(day.length).toBeGreaterThan(0); for (const s of day) expect(toMin(s.start!) + s.minutes, s.title + s.start).toBeLessThanOrEqual(21 * 60 + 30 - 90); expect(shiftOn(st, profile(st.answers), '2027-01-07')).toBeNull(); for (const s of on(st, '2027-01-07')) { expect(s.intensity).toBe('easy'); if (s.start) expect(toMin(s.start)).toBeGreaterThanOrEqual(14 * 60); }
+});

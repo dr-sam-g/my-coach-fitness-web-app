@@ -1,0 +1,35 @@
+# Decisions
+
+Chosen without asking, as requested. Everything marked (setting) can be changed in the app.
+
+## Training
+- **One load number:** minutes times effort (easy 3, moderate 4.5, hard 6.5), split into upper and lower body. Home, gym, swimming and logged sports all count.
+- **Growth:** at most 7% a week, every fourth week about a third lighter. The four-week review can move the total up or down a little.
+- **Safety rules:** no hard pulling on consecutive days, at most one hard session a day, at least one easy day a week, no heavy legs the day before a key run or ride.
+- **Home sessions:** bodyweight and pull-up bar only, enforced by a test over every home move and by the import check. 10, 15 or 20 minutes include warm-up and cooldown.
+- **Harder, not longer:** targets move through reps, then tempo, pauses and sets, then a harder move. Advanced skills open only after clean results in the easier ones.
+- **Leg work at home** appears only if no other plan covers legs.
+- **Easy mobility keeps the streak.** Illness, injury or time away pauses it.
+- **Missed sessions** are dropped or replaced within the budget. They are never added on top.
+- **Overlap:** a gym or swim session can count for the home plan's upper body work, and the load is shared between plans.
+
+## Work
+- Shifts end 2 hours late by default (setting). After a night shift: easy only, from the afternoon. Before a night: daytime, finished 90 minutes before you get ready.
+- Without a roster, weekdays use your normal hours. The day after a night shift never does.
+- The exported calendar holds titles and times only. No reasons, because they could reveal shifts.
+
+## Personal bests
+- Shown only when tested, estimated by you or logged. The coach's own starting guesses stay hidden.
+
+## Privacy
+- Everything is stored in the browser's database on the phone. The backup is a readable file.
+- "Copy for Claude" leaves out age, height, weight, health, free text and work limits unless you switch them on.
+- Reminders send a push address and a list of times with one of four kinds. The words of a notification are written on the phone.
+
+## Technology
+- Preact, TypeScript and Vite, with a hand-written service worker. Relative paths, so any repository name works.
+- 897 library exercises with photos (14 MB) load when viewed. All home moves are stored for offline use at once, and Settings can store the rest.
+- 53 original drawings. Moves without a drawing use the photos.
+- GPS works only while the screen is on. That is an iPhone rule for web apps.
+- **Supabase:** no project was created. The only organisation in the account is on a paid plan, where an extra project costs money, and existing projects were not touched. SETUP.md has the free route.
+- **Emergency number:** 144 (Switzerland), with a note for other countries.
